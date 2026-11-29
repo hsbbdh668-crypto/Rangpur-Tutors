@@ -6042,7 +6042,7 @@ function Home({
           onClick={onFindTutor}
           className="mt-6 rounded-full bg-white px-6 py-3 text-base font-bold text-[var(--accent)] shadow-lg"
         >
-          {t("ctaBtn")} →
+          {t("ctaBtn")}
         </button>
       </section>
     </div>
@@ -6243,7 +6243,7 @@ function AreaView({
           onClick={onFindTutor}
           className="mt-5 rounded-full border border-[rgba(26,155,240,0.45)] bg-white px-6 py-3 text-base font-bold text-[#1a9bf0] shadow-[0_4px_14px_rgba(26,155,240,0.16)] transition-colors hover:bg-[rgba(26,155,240,0.08)]"
         >
-          {t("heroFindBtn")} <span aria-hidden="true" className="text-[#1a9bf0]">→</span>
+          {t("heroFindBtn")}
         </button>
       </section>
 
@@ -6296,7 +6296,7 @@ function FeesView({
           onClick={onFindTutor}
           className="mt-5 rounded-full border border-[rgba(26,155,240,0.45)] bg-white px-6 py-3 text-base font-bold text-[#1a9bf0] shadow-[0_4px_14px_rgba(26,155,240,0.16)] transition-colors hover:bg-[rgba(26,155,240,0.08)]"
         >
-          {t("heroFindBtn")} <span aria-hidden="true" className="text-[#1a9bf0]">→</span>
+          {t("heroFindBtn")}
         </button>
       </section>
 
