@@ -1,15 +1,25 @@
 <!doctype html>
 <html lang="bn">
   <head>
-    <!-- Google tag — installed by the owner 2026-11-30, immediately
-         after <head> as Google instructs; exactly one tag per page. -->
+    <!-- Google tags — installed by the owner 2026-11-30, immediately
+         after <head> as Google instructs.
+         1) GTM container GTM-5Q7KJ4ST (gtm.js loader).
+         2) GA4 direct tag for measurement ID G-97K17QMREW: the gtag.js
+            loader plus gtag('config', ...). The GTM loader alone never
+            sends hits to GA4 — without this config call (or a GA4 tag
+            published inside the GTM container) the GA4 stream reports
+            "Data collection isn't active", which is why this direct tag
+            was added 2026-11-30. Keep exactly one config for the ID:
+            if a GA4 tag is later published inside GTM, remove this one
+            to avoid double-counted pageviews. -->
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5Q7KJ4ST"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-97K17QMREW"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
+      gtag('config', 'G-97K17QMREW');
     </script>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-97K17QMREW"></script><script>gtag('config', 'G-97K17QMREW');</script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="color-scheme" content="light dark" />
