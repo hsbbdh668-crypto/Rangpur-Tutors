@@ -283,7 +283,7 @@ function PostCard({
   const num = (n: number | string) => fmtNum(n, lang);
   const isGuardian = post.kind === "guardian";
   return (
-    <article className="flex flex-col rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(26,155,240,0.06)]">
+    <article className="reveal lift flex flex-col rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(26,155,240,0.06)]">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <Chip tone={isGuardian ? "blue" : "green"}>
@@ -913,14 +913,14 @@ function PostDetail({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+      className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label={post.title}
       onClick={onClose}
     >
       <div
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-[var(--bg)] p-5 sm:rounded-3xl"
+        className="anim-pop max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-[var(--bg)] p-5 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -4281,14 +4281,14 @@ function AdminEditPost({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+      className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label={t("editPostAria")}
       onClick={onClose}
     >
       <form
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-[var(--bg)] p-5 sm:rounded-3xl"
+        className="anim-pop max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-[var(--bg)] p-5 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
@@ -4740,7 +4740,7 @@ function ChatWidget() {
       {open ? (
         <section
           aria-label={t("chatTitle")}
-          className="fixed inset-x-3 bottom-40 z-50 flex h-[min(540px,62vh)] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_18px_50px_rgba(26,155,240,0.35)] sm:inset-x-auto sm:bottom-24 sm:right-6 sm:h-[540px] sm:w-[380px]"
+          className="anim-pop fixed inset-x-3 bottom-40 z-50 flex h-[min(540px,62vh)] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_18px_50px_rgba(26,155,240,0.35)] sm:inset-x-auto sm:bottom-24 sm:right-6 sm:h-[540px] sm:w-[380px]"
         >
           <header className="shrink-0 bg-[var(--header-bg)] px-4 py-3">
             <p className="text-base font-bold text-white"><IconChat className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("chatTitle")}</p>
@@ -5195,7 +5195,7 @@ function Home({
           rules, big ink-dark headline, segmented toggle, pill search. */}
       <section className="relative overflow-hidden rounded-3xl border border-[rgba(26,155,240,0.22)] bg-gradient-to-b from-[rgba(26,155,240,0.1)] via-[rgba(26,155,240,0.05)] to-white px-5 pb-12 pt-12 text-center sm:px-10 sm:pb-16 sm:pt-16">
         <HeroBlueprint />
-        <div className="relative">
+        <div className="hero-in relative">
           {/* Eyebrow — small blue line with short rules on both sides. */}
           <p className={`flex items-center justify-center gap-3 text-[11px] font-bold text-[var(--accent)] sm:text-xs ${lang === "en" ? "uppercase tracking-[0.28em]" : "tracking-wide"}`}>
             <span aria-hidden="true" className="h-px w-8 bg-[var(--accent)]/60 sm:w-12" />
@@ -5305,7 +5305,7 @@ function Home({
                 <ul
                   role="listbox"
                   aria-label={t("fSubject")}
-                  className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
+                  className="anim-pop absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
                 >
                   {subjectOptions.map((o, i) => {
                     const selected = heroSubject === o.value;
@@ -5380,7 +5380,7 @@ function Home({
                   id="hero-area-suggestions"
                   role="listbox"
                   aria-label={t("fArea")}
-                  className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
+                  className="anim-pop absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
                 >
                   {areaMatches.map((a, i) => (
                     <li key={a} id={`hero-area-opt-${i}`} role="option" aria-selected={i === areaActive}>
@@ -5415,9 +5415,9 @@ function Home({
             <button
               type="button"
               onClick={onFindTutor}
-              className="rounded-full border border-[rgba(26,155,240,0.45)] bg-white px-6 py-3 text-base font-bold text-[#1a9bf0] shadow-[0_4px_14px_rgba(26,155,240,0.16)] transition-colors hover:bg-[rgba(26,155,240,0.08)]"
+              className="rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,155,240,0.4)]"
             >
-              {t("heroFindBtn")} <span aria-hidden="true" className="text-[#1a9bf0]">→</span>
+              {t("heroFindBtn")} <span aria-hidden="true">→</span>
             </button>
             <button
               type="button"
@@ -5438,7 +5438,7 @@ function Home({
       </section>
 
       {/* Stats — 4 cards, numbers from live data only. */}
-      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="reveal mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statCards.map((s) => (
           <div
             key={s.label}
@@ -5456,7 +5456,7 @@ function Home({
       </section>
 
       {/* Tutors from Rangpur's top institutions — 6 cards, tap to filter the board. */}
-      <section id="home-tutors" className="mt-14 scroll-mt-28 text-center">
+      <section id="home-tutors" className="reveal mt-14 scroll-mt-28 text-center">
         <h2 className="text-2xl font-bold text-[var(--text)] sm:text-4xl">
           {t("uniTitleA")} <span className="text-[var(--accent-strong)]">{t("uniTitleB")}</span>
         </h2>
@@ -5479,7 +5479,7 @@ function Home({
       </section>
 
       {/* How it works — 4 steps + centred CTA. */}
-      <section className="mt-14 text-center">
+      <section className="reveal mt-14 text-center">
         <h2 className="text-2xl font-bold text-[var(--text)] sm:text-4xl">{t("howTitle")}</h2>
         <p className="mt-2 text-sm text-[var(--dim)] sm:text-base">{t("howSub")}</p>
         <div className="mt-6 grid grid-cols-1 gap-3 text-left sm:grid-cols-2 lg:grid-cols-4">
@@ -5507,7 +5507,7 @@ function Home({
       </section>
 
       {/* Why choose — blue banner (header blue), 2 columns. */}
-      <section className="mt-14 grid grid-cols-1 gap-6 rounded-3xl bg-[var(--navy)] px-5 py-8 text-white sm:px-8 sm:py-10 lg:grid-cols-2 lg:items-center">
+      <section className="reveal mt-14 grid grid-cols-1 gap-6 rounded-3xl bg-[var(--navy)] px-5 py-8 text-white sm:px-8 sm:py-10 lg:grid-cols-2 lg:items-center">
         <div>
           <h2 className="text-2xl font-bold leading-snug sm:text-4xl">
             {t("whyTitleA")} <span className="text-white">{t("whyTitleB")}</span>
@@ -5539,7 +5539,7 @@ function Home({
       {/* Areas — one link per SEO area page (research §3). Real anchors
           (href=/area/<slug>) so crawlers can follow them; the click is
           handled in-app. */}
-      <section className="mt-14 text-center">
+      <section className="reveal mt-14 text-center">
         <h2 className="text-2xl font-bold text-[var(--text)] sm:text-4xl">{t("areasTitle")}</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-[var(--dim)] sm:text-base">{t("areasSub")}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -5575,7 +5575,7 @@ function Home({
       <FaqSection faq={HOME_FAQ} />
 
       {/* Final CTA banner — blue (accent-strong), centred. */}
-      <section className="mt-6 rounded-3xl bg-[var(--navy-2)] px-5 py-10 text-center text-white sm:py-12">
+      <section className="reveal mt-6 rounded-3xl bg-[var(--navy-2)] px-5 py-10 text-center text-white sm:py-12">
         <span className="inline-block rounded-full border border-white/40 bg-white/15 px-3.5 py-1.5 text-xs font-semibold sm:text-sm">
           {t("ctaBadge")}
         </span>
@@ -5602,7 +5602,7 @@ function Home({
 function FaqSection({ faq, heading }: { faq: FaqEntry[]; heading?: boolean }) {
   const { lang, t } = useLang();
   return (
-    <section className="mt-14">
+    <section className="reveal mt-14">
       {heading === false ? null : (
         <>
           <h2 className="text-center text-2xl font-bold text-[var(--text)] sm:text-4xl">{t("faqTitle")}</h2>
@@ -6068,7 +6068,7 @@ function SiteFooter({
     { label: t("navAbout"), onClick: () => onNavigate("about") },
   ];
   return (
-    <footer className="mt-14 bg-[var(--navy)] text-white">
+    <footer className="reveal mt-14 bg-[var(--navy)] text-white">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <div className="flex items-center gap-3">
@@ -6501,6 +6501,38 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, lang, selected, currentArea, filters.kind, areaSlug]);
 
+  /* Scroll reveal: elements marked .reveal rise gently the moment they
+     enter the viewport. The observer only ADDS the animation class
+     (.reveal-in) at entry time — content is never hidden up front, so
+     nothing can get stuck invisible. A MutationObserver picks up
+     .reveal elements rendered later (view switches, async post lists). */
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            e.target.classList.add("reveal-in");
+            io.unobserve(e.target);
+          }
+        }
+      },
+      { threshold: 0.1 },
+    );
+    const watch = () => {
+      document
+        .querySelectorAll(".reveal:not(.reveal-in)")
+        .forEach((el) => io.observe(el));
+    };
+    watch();
+    const mo = new MutationObserver(watch);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+    };
+  }, []);
+
   // Separate admin area: /admin renders ONLY the admin panel — no public
   // header, board, post form, footer or chat widget. The passcode flow is
   // unchanged (AdminPanel asks for it first). There is no link, button,
@@ -6669,7 +6701,7 @@ export function App() {
             </div>
           </div>
           {menuOpen ? (
-            <nav className="mt-2 flex flex-col gap-1 rounded-2xl border border-[rgba(26,155,240,0.15)] bg-white p-2 shadow-[0_10px_30px_rgba(26,155,240,0.12)] lg:hidden" aria-label={t("mainMenu")}>
+            <nav className="anim-pop mt-2 flex flex-col gap-1 rounded-2xl border border-[rgba(26,155,240,0.15)] bg-white p-2 shadow-[0_10px_30px_rgba(26,155,240,0.12)] lg:hidden" aria-label={t("mainMenu")}>
               {navItems.map((n) => (
                 <button
                   key={n.key}
@@ -6714,7 +6746,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-4">
+      <main key={view} className="anim-rise mx-auto max-w-6xl px-4 pt-4">
         {view === "home" ? (
           <Home
             onFindTutor={() => goPost("guardian")}

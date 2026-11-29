@@ -117,3 +117,75 @@ video {
     min-height: 2.25rem;
   }
 }
+
+/* The page must END with the blue footer — no light band below it.
+   The app shell paints its own background in the strip it reserves
+   below the app (host chrome offset + device safe-area), and that
+   strip showed up under the footer as a pale band. The app content
+   covers the shell background everywhere except that bottom strip,
+   so painting the bottom slice of the shell background in the footer
+   navy makes any such strip read as the footer itself. The top strip
+   keeps the normal page background. */
+div.hatch-space-root[data-hatch-space-root] {
+  background: linear-gradient(to top, var(--navy) 0, var(--navy) 240px, var(--bg) 240px);
+}
+
+/* ---- Site-wide motion (owner's ask, 2026-11-30): a soft rise as
+   content arrives, scroll-in reveals for sections and cards, a pop
+   for dialogs / menus / the chat panel, and a calm lift on hover.
+   All of it switches off when the visitor prefers reduced motion. */
+@keyframes bt-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bt-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.anim-rise { animation: bt-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.anim-pop { animation: bt-pop 0.28s ease-out both; }
+.anim-fade { animation: bt-fade 0.3s ease-out both; }
+
+/* Scroll reveal: `.reveal` only marks a target — nothing is ever
+   hidden up front. The app's IntersectionObserver adds `.reveal-in`
+   the moment an element actually enters the viewport, and that class
+   runs the rise once. If the observer is unavailable the content is
+   simply shown, exactly as styled. */
+.reveal-in { animation: bt-rise 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+
+/* Hero entrance: the hero's blocks rise one after another on load. */
+.hero-in > * { animation: bt-rise 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.hero-in > *:nth-child(2) { animation-delay: 0.07s; }
+.hero-in > *:nth-child(3) { animation-delay: 0.14s; }
+.hero-in > *:nth-child(4) { animation-delay: 0.21s; }
+.hero-in > *:nth-child(5) { animation-delay: 0.28s; }
+.hero-in > *:nth-child(6) { animation-delay: 0.35s; }
+.hero-in > *:nth-child(7) { animation-delay: 0.42s; }
+
+/* Calm hover lift for cards and tappable tiles (pointer devices only). */
+.lift { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+@media (hover: hover) {
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px rgba(26, 155, 240, 0.14);
+  }
+}
+
+/* Every button gets smooth colour/press feedback. This unlayered rule
+   intentionally covers the Tailwind transition utilities used on
+   buttons — it animates the same properties, plus the press scale. */
+.hatch-space-root button {
+  transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.hatch-space-root button:active { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise, .anim-pop, .anim-fade, .reveal, .hero-in > * { animation: none; }
+  .lift, .hatch-space-root button { transition: none; }
+  .hatch-space-root button:active { transform: none; }
+}
