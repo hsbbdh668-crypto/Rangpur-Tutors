@@ -5584,7 +5584,7 @@ function Home({
         <button
           type="button"
           onClick={onFindTutor}
-          className="mt-6 rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-lg"
+          className="mt-6 rounded-full bg-white px-6 py-3 text-base font-bold text-[var(--accent)] shadow-lg"
         >
           {t("ctaBtn")} →
         </button>
