@@ -51,6 +51,15 @@
 //                        accepts/rejects on their own posts (token +
 //                        post ownership). Accepting creates the commission
 //                        record (status pending, amount NULL).
+//   tutorUploadDocument / tutorMyDocuments / tutorDeleteDocument
+//                        POST /api/tutors { action: "uploadDocument" |
+//                        "myDocuments" | "deleteDocument", … } — dashboard
+//                        uploads: profile photo (public), NID photo and
+//                        certificates (PRIVATE — only the owning tutor's
+//                        session and the admin ever receive them).
+//   adminListTutors / adminTutorDocuments / adminSetTutorVerified
+//                        POST /api/admin { action: "listTutors" |
+//                        "tutorDocuments" | "setTutorVerified", passcode, … }
 
 export interface Post {
   id: number;
@@ -203,6 +212,26 @@ export interface TutorSignupInput {
 export type TutorUpdateInput = Partial<
   Omit<TutorSignupInput, "password">
 >;
+
+/** One uploaded tutor document. kind "photo" is the public profile
+    photo; "nid" and "certificate" are PRIVATE — the API only returns
+    them to the owning tutor's session and to the admin. */
+export interface TutorDocument {
+  id: number;
+  kind: "photo" | "nid" | "certificate";
+  label: string;
+  fileName: string;
+  mimeType: string;
+  url: string;
+  createdAt: string;
+}
+
+/** Tutor profile as the admin sees it, with document counts. */
+export interface AdminTutor extends TutorProfile {
+  photoCount: number;
+  nidCount: number;
+  certificateCount: number;
+}
 
 export interface TutorApplicationSent {
   id: number;
@@ -788,6 +817,71 @@ export const restApi = {
       method: "POST",
       headers: { "x-tutor-token": args.token },
       body: JSON.stringify({ action: "setApplicationStatus", ...args }),
+    });
+  },
+
+  tutorUploadDocument: async (args: {
+    token: string;
+    kind: "photo" | "nid" | "certificate";
+    label?: string;
+    fileName: string;
+    file: { dataBase64: string; mimeType: string };
+  }): Promise<{ document: TutorDocument }> => {
+    const { token, ...rest } = args;
+    return req<{ document: TutorDocument }>("/api/tutors", {
+      method: "POST",
+      headers: { "x-tutor-token": token },
+      body: JSON.stringify({ action: "uploadDocument", ...rest }),
+    });
+  },
+
+  tutorMyDocuments: async (args: { token: string }): Promise<{ documents: TutorDocument[] }> => {
+    return req<{ documents: TutorDocument[] }>("/api/tutors", {
+      method: "POST",
+      headers: { "x-tutor-token": args.token },
+      body: JSON.stringify({ action: "myDocuments" }),
+    });
+  },
+
+  tutorDeleteDocument: async (args: {
+    token: string;
+    documentId: number;
+  }): Promise<{ ok: boolean }> => {
+    const { token, ...rest } = args;
+    return req<{ ok: boolean }>("/api/tutors", {
+      method: "POST",
+      headers: { "x-tutor-token": token },
+      body: JSON.stringify({ action: "deleteDocument", ...rest }),
+    });
+  },
+
+  adminListTutors: async (args: {
+    passcode: string;
+  }): Promise<{ tutors: AdminTutor[] }> => {
+    return post<{ tutors: AdminTutor[] }>("/api/admin", {
+      action: "listTutors",
+      ...args,
+    });
+  },
+
+  adminTutorDocuments: async (args: {
+    passcode: string;
+    tutorId: number;
+  }): Promise<{ documents: TutorDocument[] }> => {
+    return post<{ documents: TutorDocument[] }>("/api/admin", {
+      action: "tutorDocuments",
+      ...args,
+    });
+  },
+
+  adminSetTutorVerified: async (args: {
+    passcode: string;
+    tutorId: number;
+    verified: boolean;
+  }): Promise<{ ok: boolean }> => {
+    return post<{ ok: boolean }>("/api/admin", {
+      action: "setTutorVerified",
+      ...args,
     });
   },
 

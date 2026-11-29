@@ -6,7 +6,10 @@
 // updatePost, deletePost, listApplications, setApplicationStatus,
 // setCommission, deleteApplication, listReports, setReportStatus,
 // updateSettings, chatList, chatGet, chatReply, chatSetMode,
-// chatTrainingList, chatTrainingSave, chatTrainingReset.
+// chatTrainingList, chatTrainingSave, chatTrainingReset,
+// listTutors, tutorDocuments, setTutorVerified (tutor accounts and
+// their PRIVATE verification documents — NID/certificates are only
+// ever returned here, behind the passcode, and to the owning tutor).
 import { checkPasscode, ensureSchema, expectedPasscode, getDb, getSetting, setSetting } from "../lib/db.js";
 import {
   CHAT_TRAINING_SETTING_KEY,
@@ -17,6 +20,38 @@ import { applicationCounts, badRequest, json, num, readBody, str, strList, toPos
 import { listPosterGroups, toPosterGroup } from "../lib/poster.js";
 
 const UNAUTHORIZED = () => json({ error: "ভুল পাসকোড — আবার চেষ্টা করুন" }, 401);
+
+function parseJsonList(v: unknown): string[] {
+  try {
+    const parsed: unknown = JSON.parse(String(v ?? "[]"));
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Public tutor profile shape (same as api/tutors.ts) — never passwords. */
+function toAdminTutorProfile(row: Record<string, unknown>) {
+  return {
+    id: Number(row.id),
+    name: String(row.name ?? ""),
+    phone: String(row.phone ?? ""),
+    university: String(row.university ?? ""),
+    department: String(row.department ?? ""),
+    subjects: parseJsonList(row.subjects),
+    classes: parseJsonList(row.classes),
+    areas: parseJsonList(row.areas),
+    experience: String(row.experience ?? ""),
+    fees: String(row.fees ?? ""),
+    gender: (row.gender as "male" | "female" | "other") ?? "other",
+    photoUrl: row.photo_url == null ? null : String(row.photo_url),
+    verified: Number(row.verified ?? 0) === 1,
+    createdAt: new Date(Number(row.created_at ?? Date.now())).toISOString(),
+    updatedAt: new Date(Number(row.updated_at ?? Date.now())).toISOString(),
+  };
+}
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -63,6 +98,55 @@ export async function POST(req: Request): Promise<Response> {
           openReports: by(reps.rows, "open"),
           favorites: Number(favs.rows[0]?.c ?? 0),
         });
+      }
+
+      case "listTutors": {
+        const rs = await db.execute("SELECT * FROM tutors ORDER BY created_at DESC");
+        const docs = await db.execute("SELECT tutor_id, kind FROM tutor_documents");
+        const count = (tutorId: number, kind: string) =>
+          docs.rows.filter((d) => Number(d.tutor_id) === tutorId && String(d.kind) === kind).length;
+        return json({
+          tutors: rs.rows.map((r) => ({
+            ...toAdminTutorProfile(r as Record<string, unknown>),
+            photoCount: count(Number(r.id), "photo"),
+            nidCount: count(Number(r.id), "nid"),
+            certificateCount: count(Number(r.id), "certificate"),
+          })),
+        });
+      }
+
+      case "tutorDocuments": {
+        const tutorId = num(b.tutorId) ?? Number(b.tutorId);
+        if (!tutorId) return badRequest("টিউটর পাওয়া যাচ্ছে না");
+        const rs = await db.execute({
+          sql: "SELECT * FROM tutor_documents WHERE tutor_id = ? ORDER BY created_at DESC",
+          args: [tutorId],
+        });
+        return json({
+          documents: rs.rows.map((r) => {
+            const mimeType = String(r.mime_type ?? "");
+            const data = String(r.data_base64 ?? "");
+            return {
+              id: Number(r.id),
+              kind: String(r.kind ?? "") as "photo" | "nid" | "certificate",
+              label: String(r.label ?? ""),
+              fileName: String(r.file_name ?? ""),
+              mimeType,
+              url: data ? `data:${mimeType};base64,${data}` : "",
+              createdAt: new Date(Number(r.created_at ?? Date.now())).toISOString(),
+            };
+          }),
+        });
+      }
+
+      case "setTutorVerified": {
+        const tutorId = num(b.tutorId) ?? Number(b.tutorId);
+        if (!tutorId) return badRequest("টিউটর পাওয়া যাচ্ছে না");
+        await db.execute({
+          sql: "UPDATE tutors SET verified = ?, updated_at = ? WHERE id = ?",
+          args: [b.verified === true ? 1 : 0, Date.now(), tutorId],
+        });
+        return json({ ok: true });
       }
 
       case "listPosts": {

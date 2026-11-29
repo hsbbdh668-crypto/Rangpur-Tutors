@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SafeAreaTopScrim, setFailureNoticeText } from "@hatch/space-sdk/client";
+import { SafeAreaTopScrim, fileToBase64, setFailureNoticeText } from "@hatch/space-sdk/client";
+import { PdfViewer } from "@hatch/space-sdk/pdf";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
@@ -103,6 +104,8 @@ type AdminReport = ApiResponse<typeof api, "adminListReports">["reports"][number
 type ChatMessage = ApiResponse<typeof api, "chatPoll">["messages"][number];
 type TutorProfile = ApiResponse<typeof api, "tutorMe">["tutor"];
 type TutorMyApplications = ApiResponse<typeof api, "tutorMyApplications">;
+type TutorDocument = ApiResponse<typeof api, "tutorMyDocuments">["documents"][number];
+type AdminTutor = ApiResponse<typeof api, "adminListTutors">["tutors"][number];
 
 type View = "home" | "board" | "post" | "favorites" | "about" | "trust" | "legal" | "signup" | "login" | "dashboard" | "area" | "fees";
 type KindFilter = "all" | "guardian" | "tutor";
@@ -385,12 +388,16 @@ function Board({
   onOpen,
   institutionFilter,
   onClearInstitution,
+  onKindChange,
 }: {
   filters: BoardFilters;
   setFilters: (f: BoardFilters) => void;
   onOpen: (post: Post) => void;
   institutionFilter?: string | null;
   onClearInstitution?: () => void;
+  /* Switching the kind tab switches the page (guardian requests live on
+     /jobs, everything else on /board), so the parent also moves the URL. */
+  onKindChange?: (kind: KindFilter) => void;
 }) {
   const queryClient = useQueryClient();
   const { lang, t } = useLang();
@@ -550,7 +557,11 @@ function Board({
               type="button"
               role="tab"
               aria-selected={filters.kind === t.value}
-              onClick={() => setFilters({ ...filters, kind: t.value })}
+              onClick={() =>
+                onKindChange
+                  ? onKindChange(t.value)
+                  : setFilters({ ...filters, kind: t.value })
+              }
               className={`rounded-full px-4 py-2 text-sm font-semibold ${
                 filters.kind === t.value
                   ? "bg-[var(--accent)] text-white"
@@ -747,9 +758,10 @@ function Board({
               >
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const kind = (s.filters.kind as KindFilter | undefined) ?? "all";
                     setFilters({
-                      kind: (s.filters.kind as KindFilter | undefined) ?? "all",
+                      kind,
                       query: s.filters.query ?? "",
                       subject: s.filters.subject ?? "",
                       classLevel: s.filters.classLevel ?? "",
@@ -760,8 +772,11 @@ function Board({
                       minSalary: s.filters.minSalary != null ? String(s.filters.minSalary) : "",
                       maxSalary: s.filters.maxSalary != null ? String(s.filters.maxSalary) : "",
                       sort: s.filters.sort ?? "newest",
-                    })
-                  }
+                    });
+                    /* A saved search can switch the page kind too — keep
+                       the URL on the page the results belong to. */
+                    onKindChange?.(kind);
+                  }}
                 >
                   {s.label}
                 </button>
@@ -2277,6 +2292,289 @@ function maskPhone(phone: string): string {
   return `${digits.slice(0, 3)}XX-XXX${digits.slice(-3)}`;
 }
 
+/* Renders one uploaded tutor document: images inline, PDFs through the
+   PDF.js viewer (never a raw blob navigation). Used by the tutor's own
+   documents section and the admin's verification view — the only two
+   places private NID/certificate files are ever shown. */
+function DocFileView({ doc, title }: { doc: TutorDocument; title: string }) {
+  const { lang } = useLang();
+  if (doc.mimeType === "application/pdf") {
+    return (
+      <PdfViewer
+        src={doc.url}
+        ariaLabel={title}
+        labels={
+          lang === "bn"
+            ? {
+                loading: "লোড হচ্ছে…",
+                loadError: "PDF ফাইলটি খোলা যায়নি।",
+                pageError: "এই পৃষ্ঠাটি দেখানো যায়নি।",
+                previousPage: "আগের পৃষ্ঠা",
+                nextPage: "পরের পৃষ্ঠা",
+                pageIndicator: (p, total) => `পৃষ্ঠা ${fmtNum(p, "bn")} / ${fmtNum(total, "bn")}`,
+                navigationAriaLabel: "PDF পৃষ্ঠা বদলান",
+                pageAriaLabel: (p, total) => `পৃষ্ঠা ${fmtNum(p, "bn")} / ${fmtNum(total, "bn")}`,
+              }
+            : undefined
+        }
+        className="w-full"
+      />
+    );
+  }
+  return (
+    <img
+      src={doc.url}
+      alt={title}
+      className="max-h-72 w-auto max-w-full rounded-[var(--radius)] border border-[var(--border)] object-contain"
+    />
+  );
+}
+
+/* Dashboard "Photo & documents" section: the tutor uploads their profile
+   photo (public), NID photo and certificates (both private — the server
+   only ever returns them to this tutor's session and to the admin). */
+function TutorDocuments({ token }: { token: string }) {
+  const { lang, t } = useLang();
+  const queryClient = useQueryClient();
+  const [certLabel, setCertLabel] = useState("");
+  const [error, setError] = useState("");
+  const [doneMsg, setDoneMsg] = useState("");
+  const [viewingId, setViewingId] = useState<number | null>(null);
+
+  const docsQuery = useQuery({
+    queryKey: ["tutorMyDocuments", token],
+    queryFn: () => api.tutorMyDocuments({ token }),
+  });
+  const docs = docsQuery.data?.documents ?? [];
+  const photo = docs.find((d) => d.kind === "photo") ?? null;
+  const nid = docs.find((d) => d.kind === "nid") ?? null;
+  const certs = docs.filter((d) => d.kind === "certificate");
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["tutorMyDocuments", token] });
+    void queryClient.invalidateQueries({ queryKey: ["tutorMe"] });
+  };
+
+  const uploadMutation = useMutation({
+    mutationFn: async (v: { kind: "photo" | "nid" | "certificate"; label: string; file: File }) => {
+      const { dataBase64, mimeType } = await fileToBase64(v.file);
+      return await api.tutorUploadDocument({
+        token,
+        kind: v.kind,
+        label: v.label,
+        fileName: v.file.name,
+        file: { dataBase64, mimeType },
+      });
+    },
+    onSuccess: () => {
+      setDoneMsg(t("docUploadedMsg"));
+      setError("");
+      invalidate();
+    },
+    onError: (e) => {
+      setDoneMsg("");
+      setError(errText(e, t("docUploadFailed")));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (documentId: number) => await api.tutorDeleteDocument({ token, documentId }),
+    onSuccess: () => {
+      setViewingId(null);
+      invalidate();
+    },
+    onError: (e) => setError(errText(e, t("genericFail"))),
+  });
+
+  const pickFile =
+    (kind: "photo" | "nid" | "certificate") => (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      setError("");
+      setDoneMsg("");
+      if (file.size > 4_200_000) {
+        setError(t("docFileTooBig"));
+        return;
+      }
+      const imageOk = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+      const typeOk = kind === "certificate" ? imageOk || file.type === "application/pdf" : imageOk;
+      if (!typeOk) {
+        setError(kind === "certificate" ? t("docCertTypes") : t("docImageOnly"));
+        return;
+      }
+      uploadMutation.mutate({
+        kind,
+        label: kind === "certificate" ? certLabel.trim() : "",
+        file,
+      });
+      if (kind === "certificate") setCertLabel("");
+    };
+
+  const uploadingKind = uploadMutation.isPending ? uploadMutation.variables?.kind : undefined;
+
+  const slot = (
+    kind: "photo" | "nid",
+    label: string,
+    note: string,
+    doc: TutorDocument | null,
+  ) => (
+    <div className="rounded-[var(--radius)] border border-[var(--border)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-bold text-[var(--text)]">{label}</h4>
+        {doc ? (
+          <Chip tone="green">
+            <IconCheck className="h-3.5 w-3.5" /> {t("docUploadedMsg")}
+          </Chip>
+        ) : (
+          <Chip>{t("docNoneYet")}</Chip>
+        )}
+      </div>
+      <p className="mt-1 text-sm text-[var(--dim)]">{note}</p>
+      {doc && doc.mimeType !== "application/pdf" ? (
+        <img
+          src={doc.url}
+          alt={label}
+          className="mt-3 h-24 w-24 rounded-[var(--radius)] border border-[var(--border)] object-cover"
+        />
+      ) : null}
+      {doc && viewingId === doc.id ? (
+        <div className="mt-3">
+          <DocFileView doc={doc} title={label} />
+        </div>
+      ) : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <label
+          className={`inline-flex min-h-9 cursor-pointer items-center rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white ${
+            uploadingKind === kind ? "pointer-events-none opacity-60" : ""
+          }`}
+        >
+          {uploadingKind === kind
+            ? t("uploadingBtn")
+            : doc
+              ? t("replaceFileBtn")
+              : t("chooseFileBtn")}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            aria-label={label}
+            onChange={pickFile(kind)}
+          />
+        </label>
+        {doc ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setViewingId(viewingId === doc.id ? null : doc.id)}
+              className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text)]"
+            >
+              {t("docViewLink")}
+            </button>
+            <button
+              type="button"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate(doc.id)}
+              className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--danger)] disabled:opacity-60"
+            >
+              {deleteMutation.isPending ? t("docDeletingBtn") : t("docDeleteBtn")}
+            </button>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  return (
+    <section className="mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+      <h3 className="text-lg font-bold text-[var(--text)]">{t("docsTitle")}</h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">{t("docsIntro")}</p>
+      {error ? <p className="mt-3 text-sm font-medium text-[var(--danger)]">{error}</p> : null}
+      {doneMsg ? (
+        <p className="mt-3 text-sm font-medium text-[var(--accent-strong)]">
+          <IconCheckCircle className="mr-1 inline h-4 w-4 align-[-2px]" /> {doneMsg}
+        </p>
+      ) : null}
+      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+        {slot("photo", t("docPhotoLabel"), t("docPhotoNote"), photo)}
+        {slot("nid", t("docNidLabel"), t("docPrivateNote"), nid)}
+      </div>
+
+      <div className="mt-3 rounded-[var(--radius)] border border-[var(--border)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-bold text-[var(--text)]">{t("docCertLabel")}</h4>
+          <Chip>{fmtNum(certs.length, lang)}</Chip>
+        </div>
+        <p className="mt-1 text-sm text-[var(--dim)]">{t("docPrivateNote")}</p>
+        {certs.length > 0 ? (
+          <ul className="mt-3 grid grid-cols-1 gap-2">
+            {certs.map((c) => (
+              <li key={c.id} className="rounded-[var(--radius)] bg-[var(--surface-2)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 text-sm font-semibold text-[var(--text)]">
+                    {c.label || c.fileName}
+                  </span>
+                  <span className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewingId(viewingId === c.id ? null : c.id)}
+                      className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--text)]"
+                    >
+                      {t("docViewLink")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate(c.id)}
+                      className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--danger)] disabled:opacity-60"
+                    >
+                      {t("docDeleteBtn")}
+                    </button>
+                  </span>
+                </div>
+                {viewingId === c.id ? (
+                  <div className="mt-3">
+                    <DocFileView doc={c} title={c.label || c.fileName} />
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-[var(--dim)]">{t("docNoneYet")}</p>
+        )}
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <div className="min-w-52 flex-1">
+            <Field label={t("docCertLabel")}>
+              <input
+                {...FIELDS.tutorUploadDocument.label}
+                className={inputCls}
+                value={certLabel}
+                onChange={(e) => setCertLabel(e.target.value)}
+                placeholder={t("docCertNamePh")}
+              />
+            </Field>
+          </div>
+          <label
+            className={`inline-flex min-h-9 cursor-pointer items-center rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white ${
+              uploadingKind === "certificate" ? "pointer-events-none opacity-60" : ""
+            }`}
+          >
+            {uploadingKind === "certificate" ? t("uploadingBtn") : t("addCertBtn")}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              className="sr-only"
+              aria-label={t("addCertBtn")}
+              onChange={pickFile("certificate")}
+            />
+          </label>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function TutorDashboard({
   tutor,
   token,
@@ -2506,6 +2804,7 @@ function TutorDashboard({
               onCancel={() => setEditing(false)}
             />
           ) : null}
+          <TutorDocuments token={token} />
         </div>
       ) : null}
 
@@ -3652,6 +3951,157 @@ function AdminTraining({ passcode }: { passcode: string }) {
   );
 }
 
+/* Admin → Tutor accounts: every registered tutor, their document counts,
+   and (on demand) the documents themselves — photo, NID and certificates.
+   The NID/certificate files are private: this passcode-gated view and the
+   owning tutor are the only places they are ever shown. The admin can
+   also verify/unverify the account here after checking the documents. */
+function AdminTutors({ passcode }: { passcode: string }) {
+  const { lang, t } = useLang();
+  const num = (n: number | string) => fmtNum(n, lang);
+  const queryClient = useQueryClient();
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [viewingId, setViewingId] = useState<number | null>(null);
+
+  const tutorsQuery = useQuery({
+    queryKey: ["adminTutors", passcode],
+    queryFn: () => api.adminListTutors({ passcode }),
+  });
+  const docsQuery = useQuery({
+    queryKey: ["adminTutorDocuments", passcode, openId],
+    queryFn: () => api.adminTutorDocuments({ passcode, tutorId: openId ?? 0 }),
+    enabled: openId != null,
+  });
+  const verifyMutation = useMutation({
+    mutationFn: async (v: { tutorId: number; verified: boolean }) =>
+      await api.adminSetTutorVerified({ passcode, ...v }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["adminTutors"] });
+    },
+  });
+
+  if (tutorsQuery.isPending) {
+    return <p className="py-8 text-center text-[var(--dim)]">{t("loadingShort")}</p>;
+  }
+  const tutors = tutorsQuery.data?.tutors ?? [];
+  if (tutors.length === 0) {
+    return <EmptyState title={t("adminNoTutors")} body="" />;
+  }
+  const docs = docsQuery.data?.documents ?? [];
+  const docGroup = (kind: TutorDocument["kind"], label: string) => {
+    const group = docs.filter((d) => d.kind === kind);
+    if (group.length === 0) return null;
+    return (
+      <div className="mt-3">
+        <p className="text-xs font-bold uppercase tracking-wide text-[var(--dim)]">{label}</p>
+        <div className="mt-2 grid grid-cols-1 gap-3">
+          {group.map((d) => (
+            <div key={d.id}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-[var(--text)]">{d.label || d.fileName}</span>
+                <button
+                  type="button"
+                  onClick={() => setViewingId(viewingId === d.id ? null : d.id)}
+                  className="rounded-full border border-[var(--border)] px-3 py-1 text-sm font-semibold text-[var(--text)]"
+                >
+                  {t("docViewLink")}
+                </button>
+              </div>
+              {viewingId === d.id ? (
+                <div className="mt-2">
+                  <DocFileView doc={d} title={d.label || d.fileName} />
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-3">
+      <p className="text-sm text-[var(--dim)]">{t("adminDocsPrivateNote")}</p>
+      {tutors.map((tu: AdminTutor) => (
+        <article
+          key={tu.id}
+          className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+        >
+          <div className="flex flex-wrap items-start gap-3">
+            {tu.photoUrl ? (
+              <img
+                src={tu.photoUrl}
+                alt={tu.name}
+                className="h-12 w-12 shrink-0 rounded-full border border-[var(--border)] object-cover"
+              />
+            ) : (
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                <IconUser className="h-6 w-6" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-[var(--text)]">
+                {tu.name}{" "}
+                {tu.verified ? (
+                  <Chip tone="green">
+                    <IconShieldCheck className="h-3.5 w-3.5" /> {t("verifiedTutorBadge")}
+                  </Chip>
+                ) : null}
+              </p>
+              <p className="text-sm text-[var(--dim)]">
+                {tu.university}
+                {tu.department ? ` · ${tu.department}` : ""} · {tu.phone}
+              </p>
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                {t("adminDocsSummary", {
+                  photo: num(tu.photoCount),
+                  nid: num(tu.nidCount),
+                  cert: num(tu.certificateCount),
+                })}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenId(openId === tu.id ? null : tu.id);
+                setViewingId(null);
+              }}
+              className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
+            >
+              {openId === tu.id ? t("adminDocsHideBtn") : t("adminDocsViewBtn")}
+            </button>
+            <button
+              type="button"
+              disabled={verifyMutation.isPending}
+              onClick={() => verifyMutation.mutate({ tutorId: tu.id, verified: !tu.verified })}
+              className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text)] disabled:opacity-60"
+            >
+              {tu.verified ? t("adminUnverifyAccountBtn") : t("adminVerifyAccountBtn")}
+            </button>
+          </div>
+          {openId === tu.id ? (
+            <div className="mt-2 border-t border-[var(--border)] pt-2">
+              {docsQuery.isPending ? (
+                <p className="py-4 text-center text-sm text-[var(--dim)]">{t("loadingShort")}</p>
+              ) : docs.length === 0 ? (
+                <p className="py-3 text-sm text-[var(--dim)]">{t("docNoneYet")}</p>
+              ) : (
+                <>
+                  {docGroup("photo", t("docPhotoLabel"))}
+                  {docGroup("nid", t("docNidLabel"))}
+                  {docGroup("certificate", t("docCertLabel"))}
+                </>
+              )}
+            </div>
+          ) : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
 function AdminPanel() {
   const { lang, t } = useLang();
   const num = (n: number | string) => fmtNum(n, lang);
@@ -3659,7 +4109,7 @@ function AdminPanel() {
   const [passcode, setPasscode] = useState(() => sessionStorage.getItem("rt-admin") ?? "");
   const [entered, setEntered] = useState("");
   const [loginError, setLoginError] = useState("");
-  const [section, setSection] = useState<"posts" | "applications" | "reports" | "chats" | "training" | "settings" | "poster">("posts");
+  const [section, setSection] = useState<"posts" | "applications" | "tutors" | "reports" | "chats" | "training" | "settings" | "poster">("posts");
   const [statusFilter, setStatusFilter] = useState<"" | Post["status"]>("pending");
   const [kindFilter, setKindFilter] = useState<"" | "guardian" | "tutor">("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -3815,6 +4265,11 @@ function AdminPanel() {
       v: "applications" as const,
       icon: <IconMail className="mr-1 inline h-4 w-4 align-[-2px]" />,
       label: t("tabApplications") + (stats?.newApplications ? t("tabAppsNewSuffix", { n: num(stats.newApplications) }) : ""),
+    },
+    {
+      v: "tutors" as const,
+      icon: <IconUser className="mr-1 inline h-4 w-4 align-[-2px]" />,
+      label: t("adminTutorsTab"),
     },
     {
       v: "reports" as const,
@@ -4191,6 +4646,7 @@ function AdminPanel() {
         </div>
       ) : null}
 
+      {section === "tutors" ? <AdminTutors passcode={passcode} /> : null}
       {section === "chats" ? <AdminChats passcode={passcode} /> : null}
       {section === "training" ? <AdminTraining passcode={passcode} /> : null}
       {section === "poster" ? <AdminPoster passcode={passcode} /> : null}
@@ -6861,6 +7317,10 @@ export function App() {
               onOpen={openPost}
               institutionFilter={uniFilter}
               onClearInstitution={() => setUniFilter(null)}
+              onKindChange={(kind) => {
+                setFilters((f) => ({ ...f, kind }));
+                pushPath(kind === "guardian" ? "/jobs" : "/board");
+              }}
             />
           </div>
         ) : null}

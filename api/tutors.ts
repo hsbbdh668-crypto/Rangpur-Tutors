@@ -22,6 +22,17 @@
 //                       — token required; only on the tutor's own posts.
 //                       Accepting creates the commission record
 //                       (status pending, amount NULL).
+//   POST /api/tutors  { action: "uploadDocument", kind, label?,
+//                       fileName, file: { dataBase64, mimeType } }
+//                       — token required; kind "photo" (public profile
+//                       photo, replaces previous) | "nid" (PRIVATE,
+//                       replaces previous) | "certificate" (PRIVATE,
+//                       image/PDF, max 10).
+//   POST /api/tutors  { action: "myDocuments" } — token required; the
+//                       tutor's own documents (the only tutor-facing
+//                       read of the private NID/certificate files).
+//   POST /api/tutors  { action: "deleteDocument", documentId }
+//                       — token required; own documents only.
 //
 // The session token is sent as the `x-tutor-token` request header, or
 // as the `token` body field (the header wins when both are present).
@@ -143,6 +154,44 @@ function cleanList(v: unknown, maxLen: number): string[] {
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && s.length <= maxLen)
     .slice(0, 12);
+}
+
+/* ---------------- tutor documents (photo / NID / certificates) --------
+   Mirrors tutorUploadDocument / tutorMyDocuments / tutorDeleteDocument
+   in server/src/actions.ts. PRIVACY RULE (same as the Hatch actions):
+   'nid' and 'certificate' files are private — their data is only ever
+   returned to the owning tutor's session (myDocuments) and to the admin
+   (api/admin.ts tutorDocuments). Only the photo is public, through
+   tutors.photo_url. Vercel has no blob store, so the bytes are stored
+   base64 in tutor_documents.data_base64 and served as a data: URL. */
+
+const DOC_IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp"];
+const DOC_CERT_MIMES = [...DOC_IMAGE_MIMES, "application/pdf"];
+const DOC_MAX_BASE64_CHARS = 5_600_000;
+const DOC_MAX_CERTIFICATES = 10;
+
+type DocKind = "photo" | "nid" | "certificate";
+
+function toTutorDocument(row: Row) {
+  const mimeType = String(row.mime_type ?? "");
+  const data = String(row.data_base64 ?? "");
+  return {
+    id: Number(row.id),
+    kind: String(row.kind ?? "") as DocKind,
+    label: String(row.label ?? ""),
+    fileName: String(row.file_name ?? ""),
+    mimeType,
+    url: data ? `data:${mimeType};base64,${data}` : "",
+    createdAt: new Date(Number(row.created_at ?? Date.now())).toISOString(),
+  };
+}
+
+async function listTutorDocumentRows(tutorId: number): Promise<Row[]> {
+  const rs = await getDb().execute({
+    sql: "SELECT * FROM tutor_documents WHERE tutor_id = ? ORDER BY created_at DESC",
+    args: [tutorId],
+  });
+  return rs.rows;
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -437,6 +486,111 @@ export async function POST(req: Request): Promise<Response> {
           sql: "UPDATE applications SET status = ? WHERE id = ?",
           args: [status, applicationId],
         });
+      }
+      return json({ ok: true });
+    }
+
+    if (action === "uploadDocument") {
+      const token = readToken(req, b);
+      if (!token) return json({ error: "সেশন শেষ হয়ে গেছে — আবার লগইন করুন" }, 401);
+      const row = await resolveTutor(token);
+      if (!row) return json({ error: "সেশন শেষ হয়ে গেছে — আবার লগইন করুন" }, 401);
+      const tutorId = Number(row.id);
+      const kind = str(b.kind) as DocKind;
+      if (kind !== "photo" && kind !== "nid" && kind !== "certificate") {
+        return badRequest("ডকুমেন্টের ধরন ঠিক নেই");
+      }
+      const label = str(b.label).trim().slice(0, 120);
+      const fileName = str(b.fileName).trim().slice(0, 200);
+      const file = (b.file ?? {}) as Record<string, unknown>;
+      const dataBase64 = str(file.dataBase64);
+      const mimeType = str(file.mimeType).trim();
+      if (!fileName) return badRequest("ফাইলের নাম নেই");
+      if (!dataBase64 || dataBase64.length > DOC_MAX_BASE64_CHARS) {
+        return badRequest("ফাইলটি বড় — সর্বোচ্চ ৪ মেগাবাইটের ফাইল দিন");
+      }
+      const allowed = kind === "certificate" ? DOC_CERT_MIMES : DOC_IMAGE_MIMES;
+      if (!allowed.includes(mimeType)) {
+        return badRequest(
+          kind === "certificate"
+            ? "সার্টিফিকেটের জন্য ছবি (JPG/PNG/WebP) বা PDF ফাইল দিন"
+            : "ছবির জন্য JPG, PNG বা WebP ফাইল দিন",
+        );
+      }
+
+      const existing = await listTutorDocumentRows(tutorId);
+      if (kind === "certificate") {
+        const certs = existing.filter((d) => String(d.kind) === "certificate");
+        if (certs.length >= DOC_MAX_CERTIFICATES) {
+          return badRequest("সর্বোচ্চ ১০টি সার্টিফিকেট রাখা যায় — আগে একটি মুছে নিন");
+        }
+      } else {
+        /* Photo and NID are single-slot: a new upload replaces the old. */
+        for (const old of existing.filter((d) => String(d.kind) === kind)) {
+          await db.execute({
+            sql: "DELETE FROM tutor_documents WHERE id = ?",
+            args: [Number(old.id)],
+          });
+        }
+      }
+      const now = Date.now();
+      const rs = await db.execute({
+        sql: "INSERT INTO tutor_documents (tutor_id, kind, label, file_name, mime_type, blob_key, data_base64, created_at) VALUES (?, ?, ?, ?, ?, '', ?, ?)",
+        args: [tutorId, kind, label, fileName, mimeType, dataBase64, now],
+      });
+      const id = Number(rs.lastInsertRowid ?? 0);
+      if (kind === "photo") {
+        /* The uploaded photo becomes the public profile photo. */
+        await db.execute({
+          sql: "UPDATE tutors SET photo_url = ?, updated_at = ? WHERE id = ?",
+          args: [`data:${mimeType};base64,${dataBase64}`, now, tutorId],
+        });
+      }
+      const inserted = await db.execute({
+        sql: "SELECT * FROM tutor_documents WHERE id = ? LIMIT 1",
+        args: [id],
+      });
+      const docRow = inserted.rows[0];
+      if (!docRow) return json({ error: "আপলোড হয়নি — আবার চেষ্টা করুন" }, 500);
+      return json({ document: toTutorDocument(docRow) });
+    }
+
+    if (action === "myDocuments") {
+      const token = readToken(req, b);
+      if (!token) return json({ error: "সেশন শেষ হয়ে গেছে — আবার লগইন করুন" }, 401);
+      const row = await resolveTutor(token);
+      if (!row) return json({ error: "সেশন শেষ হয়ে গেছে — আবার লগইন করুন" }, 401);
+      const rows = await listTutorDocumentRows(Number(row.id));
+      return json({ documents: rows.map(toTutorDocument) });
+    }
+
+    if (action === "deleteDocument") {
+      const token = readToken(req, b);
+      if (!token) return json({ error: "সেশন শেষ হয়ে গেছে — আবার লগইন করুন" }, 401);
+      const row = await resolveTutor(token);
+      if (!row) return json({ error: "সেশন শেষ হয়ে গেছে — আবার লগইন করুন" }, 401);
+      const tutorId = Number(row.id);
+      const documentId =
+        typeof b.documentId === "number" ? b.documentId : Number(b.documentId);
+      if (!documentId) return badRequest("ডকুমেন্টটি পাওয়া যাচ্ছে না");
+      const found = await db.execute({
+        sql: "SELECT * FROM tutor_documents WHERE id = ? AND tutor_id = ? LIMIT 1",
+        args: [documentId, tutorId],
+      });
+      const docRow = found.rows[0];
+      if (!docRow) return badRequest("ডকুমেন্টটি পাওয়া যাচ্ছে না");
+      await db.execute({
+        sql: "DELETE FROM tutor_documents WHERE id = ?",
+        args: [documentId],
+      });
+      if (String(docRow.kind) === "photo") {
+        const dataUrl = `data:${String(docRow.mime_type ?? "")};base64,${String(docRow.data_base64 ?? "")}`;
+        if (String(row.photo_url ?? "") === dataUrl) {
+          await db.execute({
+            sql: "UPDATE tutors SET photo_url = NULL, updated_at = ? WHERE id = ?",
+            args: [Date.now(), tutorId],
+          });
+        }
       }
       return json({ ok: true });
     }

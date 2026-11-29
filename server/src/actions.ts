@@ -425,6 +425,78 @@ async function resolveTutor(ctx: Ctx, token: string): Promise<TutorRow | null> {
   return rows[0] ?? null;
 }
 
+/* ---------------- tutor documents (photo / NID / certificates) --------
+   Files live in blob storage; tutor_documents keeps the blob key.
+   PRIVACY RULE: 'nid' and 'certificate' documents are private — their
+   URLs are only ever returned by tutorMyDocuments (the owner's own
+   session token) and adminTutorDocuments (the admin passcode). No
+   public action (profiles, posts, board, stats) includes them. Only
+   the 'photo' document is public, through tutors.photoUrl. */
+
+const tutorDocumentKindEnum = z.enum(["photo", "nid", "certificate"]);
+
+const tutorDocumentShape = z.object({
+  id: z.number(),
+  kind: tutorDocumentKindEnum,
+  label: z.string(),
+  fileName: z.string(),
+  mimeType: z.string(),
+  url: z.string(),
+  createdAt: z.string(),
+});
+
+type TutorDocumentRow = typeof schema.tutorDocuments.$inferSelect;
+
+const DOC_IMAGE_MIMES: readonly string[] = ["image/jpeg", "image/png", "image/webp"];
+const DOC_CERT_MIMES: readonly string[] = [...DOC_IMAGE_MIMES, "application/pdf"];
+/* Base64 inflates bytes by ~4/3, so this cap allows files up to ~4 MB. */
+const DOC_MAX_BASE64_CHARS = 5_600_000;
+const DOC_MAX_CERTIFICATES = 10;
+
+function decodeBase64(data: string): Uint8Array {
+  const bin = atob(data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function toTutorDocument(
+  ctx: Ctx,
+  row: TutorDocumentRow,
+): Promise<z.infer<typeof tutorDocumentShape>> {
+  return {
+    id: row.id,
+    kind: row.kind,
+    label: row.label,
+    fileName: row.fileName,
+    mimeType: row.mimeType,
+    url: await ctx.blobs.getUrl(row.blobKey),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+async function listTutorDocumentRows(
+  ctx: Ctx,
+  tutorId: number,
+): Promise<TutorDocumentRow[]> {
+  const db = ctx.db<typeof schema>();
+  return db
+    .select()
+    .from(schema.tutorDocuments)
+    .where(eq(schema.tutorDocuments.tutorId, tutorId))
+    .orderBy(desc(schema.tutorDocuments.createdAt));
+}
+
+async function removeTutorDocument(ctx: Ctx, row: TutorDocumentRow): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  await db.delete(schema.tutorDocuments).where(eq(schema.tutorDocuments.id, row.id));
+  try {
+    await ctx.blobs.delete(row.blobKey);
+  } catch {
+    /* blob already gone — the row removal is what matters */
+  }
+}
+
 async function getSetting(ctx: Ctx, key: string): Promise<string> {
   const db = ctx.db<typeof schema>();
   const rows = await db
@@ -1374,6 +1446,137 @@ export const Actions = {
     },
   }),
 
+  tutorUploadDocument: defineAction({
+    description: "Uploads one document file for the logged-in tutor: their profile photo (kind=photo, replaces the previous one and becomes the public profile photo), their National ID photo (kind=nid, replaces the previous one, PRIVATE — only the tutor and the admin can see it), or a certificate (kind=certificate, image or PDF, up to 10 kept, PRIVATE). The file arrives base64-encoded and is stored in blob storage.",
+    request: z.object({
+      token: z.string().min(1).max(200),
+      kind: tutorDocumentKindEnum,
+      label: z.string().trim().max(120).default(""),
+      fileName: z.string().trim().min(1).max(200),
+      file: z.object({
+        dataBase64: z.string().min(1).max(DOC_MAX_BASE64_CHARS),
+        mimeType: z.string().trim().min(1).max(100),
+      }),
+    }),
+    response: z.object({ document: tutorDocumentShape }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const tutor = await resolveTutor(ctx, args.token);
+      if (!tutor) throw new Error("সেশন শেষ হয়ে গেছে — আবার লগইন করুন");
+      const allowed = args.kind === "certificate" ? DOC_CERT_MIMES : DOC_IMAGE_MIMES;
+      if (!allowed.includes(args.file.mimeType)) {
+        throw new Error(
+          args.kind === "certificate"
+            ? "সার্টিফিকেটের জন্য ছবি (JPG/PNG/WebP) বা PDF ফাইল দিন"
+            : "ছবির জন্য JPG, PNG বা WebP ফাইল দিন",
+        );
+      }
+      let bytes: Uint8Array;
+      try {
+        bytes = decodeBase64(args.file.dataBase64);
+      } catch {
+        throw new Error("ফাইলটি পড়া যায়নি — আবার চেষ্টা করুন");
+      }
+      if (bytes.length === 0) throw new Error("ফাঁকা ফাইল — অন্য ফাইল বেছে নিন");
+
+      const existing = await listTutorDocumentRows(ctx, tutor.id);
+      if (args.kind === "certificate") {
+        const certs = existing.filter((d) => d.kind === "certificate");
+        if (certs.length >= DOC_MAX_CERTIFICATES) {
+          throw new Error("সর্বোচ্চ ১০টি সার্টিফিকেট রাখা যায় — আগে একটি মুছে নিন");
+        }
+      } else {
+        /* Photo and NID are single-slot: a new upload replaces the old. */
+        for (const old of existing.filter((d) => d.kind === args.kind)) {
+          await removeTutorDocument(ctx, old);
+        }
+      }
+
+      const ext =
+        args.file.mimeType === "application/pdf"
+          ? "pdf"
+          : args.file.mimeType === "image/png"
+            ? "png"
+            : args.file.mimeType === "image/webp"
+              ? "webp"
+              : "jpg";
+      const blobKey = `tutor-docs/${tutor.id}/${args.kind}-${Date.now()}.${ext}`;
+      await ctx.blobs.put(blobKey, bytes, { contentType: args.file.mimeType });
+      const inserted = await db
+        .insert(schema.tutorDocuments)
+        .values({
+          tutorId: tutor.id,
+          kind: args.kind,
+          label: args.label,
+          fileName: args.fileName,
+          mimeType: args.file.mimeType,
+          blobKey,
+        })
+        .returning();
+      const row = inserted[0];
+      if (!row) throw new Error("আপলোড হয়নি — আবার চেষ্টা করুন");
+      if (args.kind === "photo") {
+        /* The uploaded photo becomes the public profile photo. */
+        await db
+          .update(schema.tutors)
+          .set({ photoUrl: await ctx.blobs.getUrl(blobKey), updatedAt: new Date() })
+          .where(eq(schema.tutors.id, tutor.id));
+      }
+      ctx.invalidateQueries();
+      return { document: await toTutorDocument(ctx, row) };
+    },
+  }),
+
+  tutorMyDocuments: defineAction({
+    description: "Returns the logged-in tutor's own uploaded documents (profile photo, NID photo, certificates) with viewable URLs. This is the ONLY tutor-facing way to read the private NID/certificate files back.",
+    request: z.object({ token: z.string().min(1).max(200) }),
+    response: z.object({ documents: z.array(tutorDocumentShape) }),
+    async handler(ctx, args) {
+      const tutor = await resolveTutor(ctx, args.token);
+      if (!tutor) throw new Error("সেশন শেষ হয়ে গেছে — আবার লগইন করুন");
+      const rows = await listTutorDocumentRows(ctx, tutor.id);
+      return { documents: await Promise.all(rows.map((r) => toTutorDocument(ctx, r))) };
+    },
+  }),
+
+  tutorDeleteDocument: defineAction({
+    description: "Deletes one of the logged-in tutor's own uploaded documents (photo, NID or certificate). Deleting the photo also clears the public profile photo. A tutor can never delete another tutor's document.",
+    request: z.object({
+      token: z.string().min(1).max(200),
+      documentId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const db = ctx.db<typeof schema>();
+      const tutor = await resolveTutor(ctx, args.token);
+      if (!tutor) throw new Error("সেশন শেষ হয়ে গেছে — আবার লগইন করুন");
+      const rows = await db
+        .select()
+        .from(schema.tutorDocuments)
+        .where(
+          and(
+            eq(schema.tutorDocuments.id, args.documentId),
+            eq(schema.tutorDocuments.tutorId, tutor.id),
+          ),
+        )
+        .limit(1);
+      const row = rows[0];
+      if (!row) throw new Error("ডকুমেন্টটি পাওয়া যাচ্ছে না");
+      await removeTutorDocument(ctx, row);
+      if (row.kind === "photo") {
+        const url = await ctx.blobs.getUrl(row.blobKey);
+        if (tutor.photoUrl === url) {
+          await db
+            .update(schema.tutors)
+            .set({ photoUrl: null, updatedAt: new Date() })
+            .where(eq(schema.tutors.id, tutor.id));
+        }
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
   // ---------------- Admin ----------------
 
   adminVerify: defineAction({
@@ -1422,6 +1625,73 @@ export const Actions = {
         openReports: reps.filter((r) => r.status === "open").length,
         favorites: favs.length,
       };
+    },
+  }),
+
+  adminListTutors: defineAction({
+    description: "Admin only (passcode): lists every registered tutor account with a count of their uploaded documents by kind (photo / NID / certificates), so the admin can see who has uploaded verification documents.",
+    request: z.object({ passcode: z.string().min(1).max(200) }),
+    response: z.object({
+      tutors: z.array(
+        tutorProfileShape.extend({
+          photoCount: z.number(),
+          nidCount: z.number(),
+          certificateCount: z.number(),
+        }),
+      ),
+    }),
+    async handler(ctx, args) {
+      await checkPasscode(ctx, args.passcode);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.tutors)
+        .orderBy(desc(schema.tutors.createdAt));
+      const docs = await db.select().from(schema.tutorDocuments);
+      const count = (tutorId: number, kind: TutorDocumentRow["kind"]) =>
+        docs.filter((d) => d.tutorId === tutorId && d.kind === kind).length;
+      return {
+        tutors: rows.map((r) => ({
+          ...toTutorProfile(r),
+          photoCount: count(r.id, "photo"),
+          nidCount: count(r.id, "nid"),
+          certificateCount: count(r.id, "certificate"),
+        })),
+      };
+    },
+  }),
+
+  adminTutorDocuments: defineAction({
+    description: "Admin only (passcode): returns one tutor's uploaded documents (profile photo, NID photo, certificates) with viewable URLs. This is the admin's verification view — the private NID and certificate files are visible here and to the owning tutor only, never publicly.",
+    request: z.object({
+      passcode: z.string().min(1).max(200),
+      tutorId: z.number().int().positive(),
+    }),
+    response: z.object({ documents: z.array(tutorDocumentShape) }),
+    async handler(ctx, args) {
+      await checkPasscode(ctx, args.passcode);
+      const rows = await listTutorDocumentRows(ctx, args.tutorId);
+      return { documents: await Promise.all(rows.map((r) => toTutorDocument(ctx, r))) };
+    },
+  }),
+
+  adminSetTutorVerified: defineAction({
+    description: "Admin only (passcode): marks a tutor account verified or removes the verification, after the admin has checked the tutor's uploaded NID/certificates.",
+    request: z.object({
+      passcode: z.string().min(1).max(200),
+      tutorId: z.number().int().positive(),
+      verified: z.boolean(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      await checkPasscode(ctx, args.passcode);
+      const db = ctx.db<typeof schema>();
+      await db
+        .update(schema.tutors)
+        .set({ verified: args.verified ? 1 : 0, updatedAt: new Date() })
+        .where(eq(schema.tutors.id, args.tutorId));
+      ctx.invalidateQueries();
+      return { ok: true };
     },
   }),
 

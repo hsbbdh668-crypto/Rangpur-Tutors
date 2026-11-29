@@ -156,6 +156,32 @@ export const tutors = sqliteTable("tutors", {
     .$defaultFn(() => new Date()),
 });
 
+// Tutor documents — files a tutor uploads from their dashboard:
+//   kind='photo'       — the tutor's profile photo (public: it is the
+//                        photo shown on their profile and posts; uploading
+//                        one also sets tutors.photoUrl to its blob URL).
+//   kind='nid'         — National ID card photo. PRIVATE: only the tutor
+//                        (via their session) and the admin (passcode) can
+//                        ever receive its URL; it is never included in any
+//                        public profile, post or listing response.
+//   kind='certificate' — certificates (image or PDF). PRIVATE, same rule
+//                        as the NID. label is the certificate's name as
+//                        typed by the tutor (defaults to the file name).
+// The file bytes live in blob storage (ctx.blobs); only the blob key is
+// kept here.
+export const tutorDocuments = sqliteTable("tutor_documents", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tutorId: integer("tutor_id").notNull(),
+  kind: text("kind", { enum: ["photo", "nid", "certificate"] }).notNull(),
+  label: text("label").notNull().default(""),
+  fileName: text("file_name").notNull().default(""),
+  mimeType: text("mime_type").notNull().default(""),
+  blobKey: text("blob_key").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const tutorSessions = sqliteTable("tutor_sessions", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   token: text("token").notNull().unique(),
