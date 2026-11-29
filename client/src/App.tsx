@@ -6179,7 +6179,10 @@ function SiteFooter({
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/15 py-4 text-center text-xs text-white/70">
+      {/* Extra bottom padding on phones only, INSIDE the blue footer, so
+          the fixed mobile bottom nav never covers the copyright line —
+          the page ends with the footer itself, no blank band below it. */}
+      <div className="border-t border-white/15 pt-4 pb-20 text-center text-xs text-white/70 sm:pb-4">
         © 2026 Baraka Tutors
       </div>
     </footer>
@@ -6533,7 +6536,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] pb-24 text-[var(--text)]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="#ffffff" />
 
       {/* Header — clean white bar in the reference screenshot's style:
