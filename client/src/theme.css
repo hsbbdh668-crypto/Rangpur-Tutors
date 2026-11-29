@@ -180,12 +180,164 @@ div.hatch-space-root[data-hatch-space-root] {
    intentionally covers the Tailwind transition utilities used on
    buttons — it animates the same properties, plus the press scale. */
 .hatch-space-root button {
-  transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 .hatch-space-root button:active { transform: scale(0.97); }
+
+/* The same smooth feedback for the other interactive elements. */
+.hatch-space-root a,
+.hatch-space-root summary,
+.hatch-space-root [role="button"] {
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease, filter 0.2s ease;
+}
+.hatch-space-root select,
+.hatch-space-root input,
+.hatch-space-root textarea {
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease;
+}
+.hatch-space-root article {
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+/* Clickable things show the pointer; disabled buttons show they are
+   unavailable (Tailwind v4's preflight leaves every cursor default). */
+.hatch-space-root button:not(:disabled),
+.hatch-space-root select,
+.hatch-space-root summary,
+.hatch-space-root [role="button"] {
+  cursor: pointer;
+}
+.hatch-space-root button:disabled { cursor: not-allowed; }
+
+/* Keyboard focus stays clearly visible on every interactive element. */
+.hatch-space-root :is(button, a, summary, [role="button"]):focus-visible {
+  outline: 2px solid rgba(26, 155, 240, 0.65);
+  outline-offset: 2px;
+}
+
+/* ---- Hover animation for EVERY clickable element (owner's ask,
+   2026-11-30): filled buttons rise with a soft theme shadow, outlined
+   buttons fill with the theme tint, text buttons and links shift to
+   the theme colour, cards glow at the border, and form fields pick up
+   a theme border. The selectors key off the Tailwind class patterns
+   the app already uses, so one layer covers the public site, the
+   admin panel and /poster alike. Pointer devices only — touch never
+   gets a stuck hover state. */
+@media (hover: hover) and (pointer: fine) {
+  /* Any other filled button/link: a gentle lift and soft shadow.
+     The outline-none exclusion keeps the hero search's dropdown
+     trigger flat inside its pill bar — it has its own tint hover. */
+  .hatch-space-root :is(button, a)[class*="bg-"]:not([class*="outline-none"]):not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(26, 155, 240, 0.16);
+    filter: brightness(1.03);
+  }
+  /* Primary filled buttons (theme blue): rise higher, deeper shadow. */
+  .hatch-space-root :is(button, a)[class*="bg-[var(--accent)]"]:not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[#1a9bf0]"]:not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[var(--accent-strong)]"]:not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[var(--navy)]"]:not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[var(--teal)]"]:not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[var(--header-bg)]"]:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px rgba(26, 155, 240, 0.38);
+    filter: brightness(1.07);
+  }
+  /* Danger and WhatsApp filled buttons keep their own colour story. */
+  .hatch-space-root :is(button, a)[class*="bg-[var(--danger)]"]:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px rgba(185, 28, 28, 0.32);
+    filter: brightness(1.08);
+  }
+  .hatch-space-root :is(button, a)[class*="bg-[var(--whatsapp)]"]:not(:disabled):hover {
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 16px 34px rgba(37, 211, 102, 0.5);
+    filter: brightness(1.05);
+  }
+  /* Soft-tinted chips and icon buttons deepen a step. */
+  .hatch-space-root :is(button, a)[class*="bg-[var(--accent-soft)]"]:not([class*="outline-none"]):not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[var(--sky-soft)]"]:not([class*="outline-none"]):not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[var(--teal-soft)]"]:not([class*="outline-none"]):not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[rgba(26,155,240,0.06)]"]:not([class*="outline-none"]):not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[rgba(26,155,240,0.08)]"]:not([class*="outline-none"]):not(:disabled):hover,
+  .hatch-space-root :is(button, a)[class*="bg-[rgba(26,155,240,0.1)]"]:not([class*="outline-none"]):not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: inset 0 0 0 999px rgba(26, 155, 240, 0.07), 0 6px 16px rgba(26, 155, 240, 0.14);
+  }
+  /* Outlined buttons fill with the soft theme tint and the border
+     picks up the theme colour. */
+  .hatch-space-root button[class*="border"]:not([class*="bg-"]):not([class*="text-[var(--danger)]"]):not(:disabled):hover {
+    transform: translateY(-1px);
+    background-color: var(--accent-soft);
+    border-color: rgba(26, 155, 240, 0.55);
+    box-shadow: 0 8px 20px rgba(26, 155, 240, 0.14);
+  }
+  /* Outlined danger buttons tint red instead of blue. */
+  .hatch-space-root button[class*="border"][class*="text-[var(--danger)]"]:not([class*="bg-"]):not(:disabled):hover {
+    transform: translateY(-1px);
+    background-color: var(--danger-soft);
+    box-shadow: 0 8px 20px rgba(185, 28, 28, 0.12);
+  }
+  /* Text-only buttons (nav items, menu rows, plain actions) shift to
+     the theme colour. Footer buttons keep their own white hover, and
+     danger text buttons keep their red. */
+  .hatch-space-root button:not([class*="bg-"]):not([class*="border"]):not([class*="text-[var(--danger)]"]):not([class*="hover:text-white"]):not(:disabled):hover {
+    color: var(--accent-strong);
+  }
+  .hatch-space-root button[class*="text-[var(--danger)]"]:not([class*="bg-"]):not([class*="border"]):not(:disabled):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* Links shift to the theme colour; footer links stay white on the
+     blue footer and just brighten. */
+  .hatch-space-root a:not([class*="bg-"]):hover {
+    color: var(--accent-strong);
+  }
+  .hatch-space-root footer a:not([class*="bg-"]):hover {
+    color: #ffffff;
+  }
+  .hatch-space-root footer a:hover {
+    filter: brightness(1.12);
+  }
+  /* Post/info cards: the border glows and a soft shadow settles in. */
+  .hatch-space-root article[class*="border"]:hover {
+    border-color: rgba(26, 155, 240, 0.45);
+    box-shadow: 0 16px 34px rgba(26, 155, 240, 0.13);
+  }
+  /* Form fields pick up a theme border while hovered or focused. */
+  .hatch-space-root select:hover,
+  .hatch-space-root textarea:hover,
+  .hatch-space-root input:not([type="checkbox"], [type="radio"]):hover {
+    border-color: rgba(26, 155, 240, 0.55);
+  }
+  .hatch-space-root select:focus,
+  .hatch-space-root textarea:focus,
+  .hatch-space-root input:not([type="checkbox"], [type="radio"]):focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(26, 155, 240, 0.15);
+  }
+  .hatch-space-root summary:hover { color: var(--accent-strong); }
+  .hatch-space-root input[type="checkbox"]:hover,
+  .hatch-space-root input[type="radio"]:hover {
+    filter: brightness(1.12);
+  }
+}
+
+/* Pressing a filled or outlined button settles it back down with the
+   press scale, overriding the hover lift while it is held. */
+.hatch-space-root button[class*="bg-"]:not(:disabled):active,
+.hatch-space-root button[class*="border"]:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+  box-shadow: 0 4px 12px rgba(26, 155, 240, 0.18);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .anim-rise, .anim-pop, .anim-fade, .reveal, .hero-in > * { animation: none; }
   .lift, .hatch-space-root button { transition: none; }
+  .hatch-space-root a, .hatch-space-root summary, .hatch-space-root [role="button"],
+  .hatch-space-root select, .hatch-space-root input, .hatch-space-root textarea,
+  .hatch-space-root article { transition: none; }
   .hatch-space-root button:active { transform: none; }
+  .hatch-space-root button:hover, .hatch-space-root a:hover,
+  .hatch-space-root article:hover { transform: none; }
 }
