@@ -148,6 +148,20 @@ export function areaLabel(value: string, lang: Lang): string {
   return labelFrom(AREAS, AREAS_EN, value, lang);
 }
 
+/* Areas are stored by their Bangla name, and the board's text search
+   matches the stored value. Map a typed or picked area label back to the
+   canonical Bangla name when it exactly matches a known area in either
+   language (so picking "Lalbag" in English mode still finds লালবাগ
+   posts); anything else passes through unchanged as a free-text query. */
+export function canonicalAreaQuery(text: string): string {
+  const q = text.trim();
+  if (!q) return "";
+  if (AREAS.includes(q)) return q;
+  const lower = q.toLowerCase();
+  const i = AREAS_EN.findIndex((a) => a.toLowerCase() === lower);
+  return i >= 0 ? (AREAS[i] ?? q) : q;
+}
+
 export function subjectLabel(value: string, lang: Lang): string {
   return labelFrom(SUBJECTS, SUBJECTS_EN, value, lang);
 }
