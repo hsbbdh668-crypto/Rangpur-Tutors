@@ -498,7 +498,7 @@ function Board({
     <div>
       {/* Page H1 (SEO spec P1 #9): the board is "টিউটর খুঁজুন", the
           guardian-only board is the "টিউশন জব রংপুর" page. */}
-      <h1 className="mb-4 text-2xl font-extrabold leading-tight text-[var(--text)] sm:text-3xl">
+      <h1 className="mb-4 text-2xl font-extrabold leading-snug text-[var(--text)] sm:text-3xl">
         {filters.kind === "guardian"
           ? t("boardH1Jobs")
           : filters.kind === "tutor"
@@ -2922,7 +2922,7 @@ function PosterPanel() {
         <div className="flex items-center gap-2">
           <img src={barakaLogo} alt="Baraka Tutors" className="h-9 w-9 rounded-xl object-cover" />
           <div>
-            <h1 className="text-lg font-bold leading-tight text-[var(--text)]">{t("posterTitle")}</h1>
+            <h1 className="text-lg font-bold leading-snug text-[var(--text)]">{t("posterTitle")}</h1>
             <p className="text-xs text-[var(--dim)]">{t("posterTitleSub")}</p>
           </div>
         </div>
@@ -5161,7 +5161,7 @@ function Home({
           {/* The page's single H1 (SEO spec P0 #4) — wording unchanged:
               "রংপুরে সঠিক হোম টিউটর খুঁজুন", in the standard ink text
               colour like the reference headline. */}
-          <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-[1.15] text-[var(--text)] sm:text-6xl">
+          <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-[1.4] text-[var(--text)] sm:text-6xl">
             {t("heroTitleStart")}
             <span>{"\u00A0"}{t("heroTitleAccent")}</span>{" "}
             {t("heroTitleEnd")}
@@ -5344,7 +5344,7 @@ function Home({
       {/* Why choose — blue banner (header blue), 2 columns. */}
       <section className="mt-14 grid grid-cols-1 gap-6 rounded-3xl bg-[var(--navy)] px-5 py-8 text-white sm:px-8 sm:py-10 lg:grid-cols-2 lg:items-center">
         <div>
-          <h2 className="text-2xl font-bold leading-tight sm:text-4xl">
+          <h2 className="text-2xl font-bold leading-snug sm:text-4xl">
             {t("whyTitleA")} <span className="text-white">{t("whyTitleB")}</span>
           </h2>
           <p className="mt-3 max-w-md text-base leading-relaxed text-white/85">{t("whySub")}</p>
@@ -5591,7 +5591,7 @@ function AreaView({
   const areaName = lang === "en" ? area.en : area.bn;
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="text-2xl font-extrabold leading-tight text-[var(--text)] sm:text-4xl">
+      <h1 className="text-2xl font-extrabold leading-snug text-[var(--text)] sm:text-4xl">
         {lang === "en" ? `Home Tutors in ${area.en}, Rangpur` : `${area.bn} এলাকায় হোম টিউটর`}
       </h1>
       <p className="mt-3 text-base leading-relaxed text-[var(--dim)]">{t("areaIntro", { area: areaName })}</p>
@@ -5656,7 +5656,7 @@ function FeesView({
   const all = postsQuery.data?.posts ?? [];
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="text-2xl font-extrabold leading-tight text-[var(--text)] sm:text-4xl">{t("feesH1")}</h1>
+      <h1 className="text-2xl font-extrabold leading-snug text-[var(--text)] sm:text-4xl">{t("feesH1")}</h1>
       <p className="mt-3 text-base leading-relaxed text-[var(--dim)]">{t("feesIntro")}</p>
 
       <section className="mt-8">
@@ -6395,7 +6395,7 @@ export function App() {
                 className="h-11 w-11 shrink-0 rounded-xl object-contain sm:h-12 sm:w-12"
               />
               <span className="min-w-0">
-                <span className="block truncate text-lg font-extrabold leading-tight text-[var(--text)] sm:text-[22px]">
+                <span className="block truncate py-0.5 text-lg font-extrabold leading-[1.35] text-[var(--text)] sm:text-[22px]">
                   {lang === "en" ? (
                     <>Baraka <span className="text-[var(--accent)]">Tutors</span></>
                   ) : (
