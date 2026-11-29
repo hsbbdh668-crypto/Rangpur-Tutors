@@ -6245,6 +6245,7 @@ export function App() {
     queryClient.setQueryData(["tutorMe", token], { tutor: profile });
     void queryClient.invalidateQueries({ queryKey: ["tutorMe"] });
     setView("dashboard");
+    pushPath("/dashboard");
   };
   const handleTutorLogout = () => {
     try {
@@ -6255,6 +6256,7 @@ export function App() {
     setTutorToken(null);
     void queryClient.invalidateQueries({ queryKey: ["tutorMe"] });
     setView("home");
+    pushPath("/");
   };
 
   /* Landing is the default view; every view change starts at the top. */
@@ -6272,50 +6274,118 @@ export function App() {
     }
   };
 
-  const pathForView = (v: View, kind: KindFilter, slug: string | null): string => {
+  /* Every distinct view owns a real URL (owner's rule, 2026-11-30):
+     home is the only view on "/", and পোস্ট দিন no longer shares it.
+     /admin and /poster stay direct-URL-only and are NOT routed here. */
+  const pathForView = (
+    v: View,
+    kind: KindFilter,
+    slug: string | null,
+    doc: "privacy" | "terms" = "privacy",
+  ): string => {
     switch (v) {
       case "board":
         return kind === "guardian" ? "/jobs" : "/board";
-      case "area":
-        return slug ? `/area/${slug}` : "/";
-      case "fees":
-        return "/fees";
+      case "post":
+        return "/post-now";
+      case "favorites":
+        return "/favorites";
       case "about":
         return "/about";
       case "trust":
         return "/trust";
+      case "legal":
+        return doc === "terms" ? "/terms" : "/privacy";
+      case "signup":
+        return "/signup";
+      case "login":
+        return "/login";
+      case "dashboard":
+        return "/dashboard";
+      case "area":
+        return slug ? `/area/${slug}` : "/";
+      case "fees":
+        return "/fees";
       default:
         return "/";
     }
   };
 
-  /* First load only: honour an incoming shareable URL (/post/<id>,
-     /area/<slug>, /fees, /jobs, /board) instead of always landing home. */
-  useEffect(() => {
-    const path = window.location.pathname;
-    const postMatch = /^\/post\/(\d+)\/?$/.exec(path);
+  /* Route table: a URL path selects its view. Runs on first load (an
+     incoming link opens its own page, not the homepage) and again on
+     popstate, so the browser Back/Forward buttons move between the
+     pages the URLs name. /admin and /poster are handled earlier in
+     this component and never reach this table. */
+  const applyRoute = (rawPath: string) => {
+    const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : rawPath;
+    const postMatch = /^\/post\/(\d+)$/.exec(path);
     if (postMatch) {
-      setDeepPostId(Number(postMatch[1]));
+      const id = Number(postMatch[1]);
+      const cached = queryClient.getQueryData<{ post: Post | null }>(["deepPost", id]);
+      if (cached?.post) setSelected(cached.post);
+      setDeepPostId(id);
       return;
     }
-    const areaMatch = /^\/area\/([a-z0-9-]+)\/?$/.exec(path);
+    /* Any non-post URL closes a post detail left open by a deep link. */
+    setDeepPostId(null);
+    setSelected(null);
+    const areaMatch = /^\/area\/([a-z0-9-]+)$/.exec(path);
     if (areaMatch && areaMatch[1] && areaBySlug(areaMatch[1])) {
       setAreaSlug(areaMatch[1]);
       setView("area");
       return;
     }
-    if (path === "/fees" || path === "/fees/") {
-      setView("fees");
-      return;
+    switch (path) {
+      case "/fees":
+        setView("fees");
+        return;
+      case "/jobs":
+        setFilters((f) => ({ ...f, kind: "guardian" }));
+        setView("board");
+        return;
+      case "/board":
+      case "/tutors":
+        setView("board");
+        return;
+      case "/post-now":
+        setView("post");
+        return;
+      case "/favorites":
+        setView("favorites");
+        return;
+      case "/about":
+        setView("about");
+        return;
+      case "/trust":
+        setView("trust");
+        return;
+      case "/privacy":
+        setLegalDoc("privacy");
+        setView("legal");
+        return;
+      case "/terms":
+        setLegalDoc("terms");
+        setView("legal");
+        return;
+      case "/signup":
+        setView("signup");
+        return;
+      case "/login":
+        setView("login");
+        return;
+      case "/dashboard":
+        setView("dashboard");
+        return;
+      default:
+        setView("home");
     }
-    if (path === "/jobs" || path === "/jobs/") {
-      setFilters((f) => ({ ...f, kind: "guardian" }));
-      setView("board");
-      return;
-    }
-    if (path === "/board" || path === "/board/" || path === "/tutors" || path === "/tutors/") {
-      setView("board");
-    }
+  };
+
+  useEffect(() => {
+    applyRoute(window.location.pathname);
+    const onPop = () => applyRoute(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -6337,13 +6407,13 @@ export function App() {
   };
   const closePost = () => {
     setSelected(null);
-    pushPath(pathForView(view, filters.kind, areaSlug));
+    pushPath(pathForView(view, filters.kind, areaSlug, legalDoc));
   };
 
   const goView = (v: View) => {
     setMenuOpen(false);
     setView(v);
-    pushPath(pathForView(v, filters.kind, areaSlug));
+    pushPath(pathForView(v, filters.kind, areaSlug, legalDoc));
   };
 
   const goArea = (slug: string) => {
@@ -6382,19 +6452,32 @@ export function App() {
 
   const goLegal = (d: "privacy" | "terms") => {
     setLegalDoc(d);
-    goView("legal");
+    setMenuOpen(false);
+    setView("legal");
+    pushPath(d === "terms" ? "/terms" : "/privacy");
   };
 
   /* Header Login: opens the login view when logged out, the dashboard
-     (via the tutor's name) when logged in. */
+     (via the tutor's name) when logged in — each at its own URL. */
   const goLogin = () => {
     setMenuOpen(false);
-    setView(tutor ? "dashboard" : "login");
+    const target = tutor ? "dashboard" : "login";
+    setView(target);
+    pushPath(pathForView(target, filters.kind, areaSlug, legalDoc));
   };
 
   const goSignup = () => {
     setMenuOpen(false);
     setView("signup");
+    pushPath("/signup");
+  };
+
+  /* Cross-link inside the auth views (সাইনআপ → লগইন): goes straight to
+     the login page and its URL, even when a session already exists. */
+  const goLoginView = () => {
+    setMenuOpen(false);
+    setView("login");
+    pushPath("/login");
   };
 
   const favIdsQuery = useQuery({
@@ -6494,12 +6577,12 @@ export function App() {
       applySeo({
         title: HOME_TITLE[lang],
         description: HOME_DESC[lang],
-        path: pathForView(view, filters.kind, areaSlug),
+        path: pathForView(view, filters.kind, areaSlug, legalDoc),
       });
       applyJsonLd(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, lang, selected, currentArea, filters.kind, areaSlug]);
+  }, [view, lang, selected, currentArea, filters.kind, areaSlug, legalDoc]);
 
   /* Scroll reveal: elements marked .reveal rise gently the moment they
      enter the viewport. The observer only ADDS the animation class
@@ -6755,7 +6838,9 @@ export function App() {
             onSelectUni={(name) => {
               setUniFilter(name);
               setFilters((f) => ({ ...f, kind: "all" }));
-              goView("board");
+              setMenuOpen(false);
+              setView("board");
+              pushPath("/board");
             }}
             onOpenArea={goArea}
             onOpenFees={goFees}
@@ -6791,12 +6876,12 @@ export function App() {
         ) : null}
         {view === "signup" ? (
           <div className="mx-auto max-w-4xl">
-            <TutorSignup onAuthed={handleTutorAuthed} onGoLogin={() => setView("login")} />
+            <TutorSignup onAuthed={handleTutorAuthed} onGoLogin={goLoginView} />
           </div>
         ) : null}
         {view === "login" ? (
           <div className="mx-auto max-w-4xl">
-            <TutorLogin onAuthed={handleTutorAuthed} onGoSignup={() => setView("signup")} />
+            <TutorLogin onAuthed={handleTutorAuthed} onGoSignup={goSignup} />
           </div>
         ) : null}
         {view === "dashboard" ? (
@@ -6812,7 +6897,7 @@ export function App() {
             <p className="py-10 text-center text-[var(--dim)]">{t("loadingShort")}</p>
           ) : (
             <div className="mx-auto max-w-4xl">
-              <TutorLogin onAuthed={handleTutorAuthed} onGoSignup={() => setView("signup")} />
+              <TutorLogin onAuthed={handleTutorAuthed} onGoSignup={goSignup} />
             </div>
           )
         ) : null}
@@ -6834,7 +6919,15 @@ export function App() {
         {view === "fees" ? (
           <FeesView onFindTutor={() => goPost("guardian")} onPickSubject={goBoardSubject} />
         ) : null}
-        {view === "legal" ? <LegalView doc={legalDoc} onChange={setLegalDoc} /> : null}
+        {view === "legal" ? (
+          <LegalView
+            doc={legalDoc}
+            onChange={(d) => {
+              setLegalDoc(d);
+              pushPath(d === "terms" ? "/terms" : "/privacy");
+            }}
+          />
+        ) : null}
       </main>
 
       <SiteFooter onNavigate={goView} onLegal={goLegal} onOpenArea={goArea} onOpenFees={goFees} />

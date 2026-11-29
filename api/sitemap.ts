@@ -42,6 +42,13 @@ export async function GET(): Promise<Response> {
       { loc: `${SITE}/board`, priority: "0.9" },
       { loc: `${SITE}/jobs`, priority: "0.8" },
       { loc: `${SITE}/fees`, priority: "0.8" },
+      { loc: `${SITE}/post-now`, priority: "0.8" },
+      { loc: `${SITE}/about`, priority: "0.6" },
+      { loc: `${SITE}/trust`, priority: "0.6" },
+      { loc: `${SITE}/signup`, priority: "0.5" },
+      { loc: `${SITE}/login`, priority: "0.5" },
+      { loc: `${SITE}/privacy`, priority: "0.4" },
+      { loc: `${SITE}/terms`, priority: "0.4" },
       ...AREA_SLUGS.map((slug) => ({
         loc: `${SITE}/area/${slug}`,
         priority: "0.7",
