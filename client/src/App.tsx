@@ -5351,7 +5351,7 @@ function Home({
           <button
             type="button"
             onClick={onBecomeTutor}
-            className="mt-5 rounded-full bg-white px-5 py-2.5 text-base font-bold text-[#0f7dc2]"
+            className="mt-5 rounded-full bg-white px-5 py-2.5 text-base font-bold text-[#1A9BF0]"
           >
             {t("becomeTutorBtn")}
           </button>
@@ -5362,7 +5362,7 @@ function Home({
               key={w}
               className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-medium sm:text-base"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#45adf2] text-white">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1A9BF0] text-white">
                 <IconCheck className="h-4 w-4" />
               </span>
               {w}
