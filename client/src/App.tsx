@@ -5148,8 +5148,8 @@ function Home({
     <div>
       {/* Hero — Property64-screenshot style, Baraka Tutors' own words:
           pale-blue blueprint backdrop, letter-spaced eyebrow with side
-          rules, big dark-navy headline, segmented toggle, pill search. */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#d7e9f5] bg-gradient-to-b from-[#e8f3fb] via-[#eef7fd] to-white px-5 pb-12 pt-12 text-center sm:px-10 sm:pb-16 sm:pt-16">
+          rules, big ink-dark headline, segmented toggle, pill search. */}
+      <section className="relative overflow-hidden rounded-3xl border border-[rgba(26,155,240,0.22)] bg-gradient-to-b from-[rgba(26,155,240,0.1)] via-[rgba(26,155,240,0.05)] to-white px-5 pb-12 pt-12 text-center sm:px-10 sm:pb-16 sm:pt-16">
         <HeroBlueprint />
         <div className="relative">
           {/* Eyebrow — small blue line with short rules on both sides. */}
@@ -5159,20 +5159,20 @@ function Home({
             <span aria-hidden="true" className="h-px w-8 bg-[var(--accent)]/60 sm:w-12" />
           </p>
           {/* The page's single H1 (SEO spec P0 #4) — wording unchanged:
-              "রংপুরে সঠিক হোম টিউটর খুঁজুন", now dark navy like the
-              reference headline. */}
-          <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-[1.15] text-[#0b2a44] sm:text-6xl">
+              "রংপুরে সঠিক হোম টিউটর খুঁজুন", in the standard ink text
+              colour like the reference headline. */}
+          <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-[1.15] text-[var(--text)] sm:text-6xl">
             {t("heroTitleStart")}
             <span>{"\u00A0"}{t("heroTitleAccent")}</span>{" "}
             {t("heroTitleEnd")}
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#41607c] sm:text-lg">
+          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[var(--dim)] sm:text-lg">
             {t("heroSub")}
           </p>
 
           {/* Segmented toggle — guardian requests / tutor offers. */}
           <div
-            className="mt-8 inline-flex rounded-xl border border-[#cfe3f2] bg-white p-1 shadow-[0_2px_10px_rgba(26,155,240,0.10)]"
+            className="mt-8 inline-flex rounded-xl border border-[rgba(26,155,240,0.22)] bg-white p-1 shadow-[0_2px_10px_rgba(26,155,240,0.10)]"
             role="group"
             aria-label={t("postTypeAria")}
           >
@@ -5190,7 +5190,7 @@ function Home({
                 className={`rounded-lg px-4 py-2.5 text-sm font-bold sm:px-6 sm:text-base ${
                   heroKind === o.value
                     ? "bg-[#1a9bf0] text-white shadow-[0_2px_8px_rgba(26,155,240,0.4)]"
-                    : "text-[#5b7186]"
+                    : "text-[var(--dim)]"
                 }`}
               >
                 {o.label}
@@ -5200,7 +5200,7 @@ function Home({
 
           {/* Pill search bar — subject dropdown | area input | Search. */}
           <form
-            className="mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(26,155,240,0.16)] ring-1 ring-[#d7e9f5] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
+            className="mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(26,155,240,0.16)] ring-1 ring-[rgba(26,155,240,0.22)] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
             onSubmit={(e) => {
               e.preventDefault();
               onHeroSearch(heroKind, heroSubject, heroArea);
@@ -5213,7 +5213,7 @@ function Home({
                 aria-label={t("fSubject")}
                 value={heroSubject}
                 onChange={(e) => setHeroSubject(e.target.value)}
-                className="w-full min-w-0 appearance-none truncate bg-transparent py-2 text-sm font-semibold text-[#33475c] outline-none sm:text-base"
+                className="w-full min-w-0 appearance-none truncate bg-transparent py-2 text-sm font-semibold text-[var(--text)] outline-none sm:text-base"
               >
                 <option value="">{t("heroSubjectPh")}</option>
                 {SUBJECTS.map((s) => (
@@ -5222,9 +5222,9 @@ function Home({
                   </option>
                 ))}
               </select>
-              <IconChevronDown className="h-4 w-4 shrink-0 text-[#8aa3b8]" />
+              <IconChevronDown className="h-4 w-4 shrink-0 text-[var(--dim)]" />
             </label>
-            <span aria-hidden="true" className="hidden h-8 w-px bg-[#e2edf5] sm:block" />
+            <span aria-hidden="true" className="hidden h-8 w-px bg-[rgba(26,155,240,0.15)] sm:block" />
             <label className="flex min-w-0 flex-1 items-center gap-2 px-3">
               <IconPin className="h-5 w-5 shrink-0 text-[var(--accent)]" />
               <span className="sr-only">{t("fArea")}</span>
@@ -5234,7 +5234,7 @@ function Home({
                 onChange={(e) => setHeroArea(e.target.value)}
                 placeholder={t("heroAreaPh")}
                 aria-label={t("fArea")}
-                className="w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[#33475c] outline-none placeholder:text-[#7d94a9] sm:text-base"
+                className="w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[var(--text)] outline-none placeholder:text-[var(--dim)] sm:text-base"
               />
             </label>
             <button
@@ -5257,14 +5257,14 @@ function Home({
             <button
               type="button"
               onClick={onBrowseJobs}
-              className="rounded-full border border-[#bcd9ee] bg-white px-6 py-3 text-base font-semibold text-[var(--accent-strong)]"
+              className="rounded-full border border-[rgba(26,155,240,0.35)] bg-white px-6 py-3 text-base font-semibold text-[var(--accent-strong)]"
             >
               {t("heroJobsBtn")}
             </button>
           </div>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-semibold text-[#41607c]">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-semibold text-[var(--dim)]">
             <span><IconBoard className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--accent)]" /> {t("trustStripPosts", { n: num(totalPosts) })}</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[var(--accent-strong)] shadow-[0_2px_8px_rgba(26,155,240,0.14)] ring-1 ring-[#d7e9f5]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[var(--accent-strong)] shadow-[0_2px_8px_rgba(26,155,240,0.14)] ring-1 ring-[rgba(26,155,240,0.22)]">
               <IconShieldCheck className="h-4 w-4" /> {t("trustStripVerified")}
             </span>
             <span><IconPin className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--accent)]" /> {t("trustStripArea")}</span>
@@ -5351,7 +5351,7 @@ function Home({
           <button
             type="button"
             onClick={onBecomeTutor}
-            className="mt-5 rounded-full bg-white px-5 py-2.5 text-base font-bold text-[#1A9BF0]"
+            className="mt-5 rounded-full bg-white px-5 py-2.5 text-base font-bold text-[#1a9bf0]"
           >
             {t("becomeTutorBtn")}
           </button>
@@ -5362,7 +5362,7 @@ function Home({
               key={w}
               className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-medium sm:text-base"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1A9BF0] text-white">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#1a9bf0]">
                 <IconCheck className="h-4 w-4" />
               </span>
               {w}
@@ -6378,7 +6378,7 @@ export function App() {
           menu collapses into a hamburger dropdown. */}
       <header
         className={`sticky top-0 z-40 border-b bg-white/95 pt-safe backdrop-blur transition-shadow duration-300 ${
-          scrolled ? "border-[#d7e9f5] shadow-[0_6px_24px_rgba(26,155,240,0.12)]" : "border-[var(--border)]"
+          scrolled ? "border-[rgba(26,155,240,0.22)] shadow-[0_6px_24px_rgba(26,155,240,0.12)]" : "border-[var(--border)]"
         }`}
       >
         <div className="mx-auto max-w-6xl px-4 py-2.5">
@@ -6395,7 +6395,7 @@ export function App() {
                 className="h-11 w-11 shrink-0 rounded-xl object-contain sm:h-12 sm:w-12"
               />
               <span className="min-w-0">
-                <span className="block truncate text-lg font-extrabold leading-tight text-[#0b2a44] sm:text-[22px]">
+                <span className="block truncate text-lg font-extrabold leading-tight text-[var(--text)] sm:text-[22px]">
                   {lang === "en" ? (
                     <>Baraka <span className="text-[var(--accent)]">Tutors</span></>
                   ) : (
@@ -6416,7 +6416,7 @@ export function App() {
                   aria-current={n.active ? "page" : undefined}
                   onClick={n.onClick}
                   className={`whitespace-nowrap rounded-full px-3 py-2 text-[15px] font-semibold ${
-                    n.active ? "text-[var(--accent-strong)] underline decoration-2 underline-offset-8" : "text-[#33475c]"
+                    n.active ? "text-[var(--accent-strong)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"
                   }`}
                 >
                   {n.label}
@@ -6428,7 +6428,7 @@ export function App() {
               {/* Compact language pill — বাংলা default, English switches
                   the whole site. */}
               <div
-                className="flex overflow-hidden rounded-full border border-[#cfe3f2] bg-[#f2f8fc]"
+                className="flex overflow-hidden rounded-full border border-[rgba(26,155,240,0.22)] bg-[rgba(26,155,240,0.06)]"
                 role="group"
                 aria-label={t("languageLabel")}
               >
@@ -6437,7 +6437,7 @@ export function App() {
                   aria-pressed={lang === "bn"}
                   onClick={() => setLang("bn")}
                   className={`px-2 py-1 text-xs font-bold sm:px-2.5 sm:text-sm ${
-                    lang === "bn" ? "bg-[var(--accent)] text-white" : "text-[#41607c]"
+                    lang === "bn" ? "bg-[var(--accent)] text-white" : "text-[var(--dim)]"
                   }`}
                 >
                   বাংলা
@@ -6447,7 +6447,7 @@ export function App() {
                   aria-pressed={lang === "en"}
                   onClick={() => setLang("en")}
                   className={`px-2 py-1 text-xs font-bold sm:px-2.5 sm:text-sm ${
-                    lang === "en" ? "bg-[var(--accent)] text-white" : "text-[#41607c]"
+                    lang === "en" ? "bg-[var(--accent)] text-white" : "text-[var(--dim)]"
                   }`}
                 >
                   EN
@@ -6458,7 +6458,7 @@ export function App() {
                 type="button"
                 aria-label={t("chatTitle")}
                 onClick={() => document.getElementById("chat-toggle-btn")?.click()}
-                className="hidden h-10 w-10 items-center justify-center rounded-full text-[#33475c] transition-colors hover:bg-[#f2f8fc] sm:flex"
+                className="hidden h-10 w-10 items-center justify-center rounded-full text-[var(--text)] transition-colors hover:bg-[rgba(26,155,240,0.06)] sm:flex"
               >
                 <IconChat className="h-5 w-5" />
               </button>
@@ -6466,7 +6466,7 @@ export function App() {
                 type="button"
                 aria-label={t("navFavorites")}
                 onClick={() => goView("favorites")}
-                className="hidden h-10 w-10 items-center justify-center rounded-full text-[#33475c] transition-colors hover:bg-[#f2f8fc] sm:flex"
+                className="hidden h-10 w-10 items-center justify-center rounded-full text-[var(--text)] transition-colors hover:bg-[rgba(26,155,240,0.06)] sm:flex"
               >
                 <IconBell className="h-5 w-5" />
               </button>
@@ -6474,7 +6474,7 @@ export function App() {
               <button
                 type="button"
                 onClick={goLogin}
-                className="hidden px-2 py-2 text-[15px] font-bold text-[#0b2a44] lg:block"
+                className="hidden px-2 py-2 text-[15px] font-bold text-[var(--text)] lg:block"
               >
                 {tutor ? tutor.name : t("navLogin")}
               </button>
@@ -6494,14 +6494,14 @@ export function App() {
                 aria-label={t("menuAria")}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[#33475c] hover:bg-[#f2f8fc] lg:hidden"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text)] hover:bg-[rgba(26,155,240,0.06)] lg:hidden"
               >
                 {menuOpen ? <IconX className="h-5 w-5" /> : <IconSliders className="h-5 w-5" />}
               </button>
             </div>
           </div>
           {menuOpen ? (
-            <nav className="mt-2 flex flex-col gap-1 rounded-2xl border border-[#e2edf5] bg-white p-2 shadow-[0_10px_30px_rgba(26,155,240,0.12)] lg:hidden" aria-label={t("mainMenu")}>
+            <nav className="mt-2 flex flex-col gap-1 rounded-2xl border border-[rgba(26,155,240,0.15)] bg-white p-2 shadow-[0_10px_30px_rgba(26,155,240,0.12)] lg:hidden" aria-label={t("mainMenu")}>
               {navItems.map((n) => (
                 <button
                   key={n.key}
@@ -6509,7 +6509,7 @@ export function App() {
                   aria-current={n.active ? "page" : undefined}
                   onClick={n.onClick}
                   className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${
-                    n.active ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]" : "text-[#33475c]"
+                    n.active ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]" : "text-[var(--text)]"
                   }`}
                 >
                   {n.icon} {n.label}
@@ -6519,7 +6519,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => goView("dashboard")}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#33475c]"
+                  className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text)]"
                 >
                   <IconBoard className="h-4 w-4" /> {t("navDashboard")}
                 </button>
@@ -6527,7 +6527,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => goView("favorites")}
-                className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#33475c]"
+                className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text)]"
               >
                 <IconHeart className="h-4 w-4" /> {t("navFavorites")}
               </button>

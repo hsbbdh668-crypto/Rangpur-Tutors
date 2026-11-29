@@ -31,14 +31,15 @@ html[lang="bn"] {
 
 :root {
   color-scheme: light;
-  /* Baraka Tutors brand — Tutor.com theme (#8), chosen by the user:
-     blue #1A9BF0 header and buttons, sky-blue accent (#1A9BF0 / #1A9BF0).
-     (Theme blue changed #1A9BF0 → #1A9BF0 at the owner's word, 2026-11-30;
-     the whole blue family — strong/bright/sky/soft shades and the blue
-     rgba shadows — moved with it.)
-     The yellow accent was removed at the user's word — he did not like
-     the yellow/gold. The charcoal header was removed at the user's word
-     — the header is the same blue as the buttons. Light mode only. */
+  /* Baraka Tutors brand — ONE theme blue only: #1A9BF0 (owner's exact
+     code, 2026-11-30). Every blue token below is exactly #1a9bf0 — no
+     derived hex shades anywhere (the whole old theme-blue family and
+     all of its darker/lighter hex shades are gone). Where a softer or
+     stronger effect is needed, the same colour is used at an opacity
+     (rgba(26,155,240,…)), never a different hex. The yellow accent was
+     removed at the user's word — he did not like the yellow/gold. The
+     charcoal header was removed at the user's word — the header is the
+     same blue as the buttons. Light mode only. */
   --bg: #f7f8fa;
   --surface: #ffffff;
   --surface-2: #f1f3f5;
@@ -46,23 +47,22 @@ html[lang="bn"] {
   --dim: #5b6670;
   --border: #e0e4e8;
   --accent: #1a9bf0;
-  --accent-strong: #1A9BF0;
-  --accent-soft: #e3f2fd;
+  --accent-strong: #1a9bf0;
+  --accent-soft: rgba(26, 155, 240, 0.1);
   --header-bg: #1a9bf0;
   --teal: #1a9bf0;
-  --teal-strong: #1A9BF0;
-  --teal-bright: #1A9BF0;
-  --teal-soft: #e3f2fd;
-  --sky: #1A9BF0;
-  --sky-soft: #e3f2fd;
+  --teal-strong: #1a9bf0;
+  --teal-bright: #1a9bf0;
+  --teal-soft: rgba(26, 155, 240, 0.1);
+  --sky: #1a9bf0;
+  --sky-soft: rgba(26, 155, 240, 0.1);
   /* Owner's word (2026-11-24): the header colour #1a9bf0 is the colour
      everywhere — no dark navy anywhere on the site. The old navy tokens
-     now equal the header blue; the CTA banner uses the slightly deeper
-     accent-strong #1A9BF0 (still the header-blue family) so its blue
-     button stays visible. Light-only site: no dark mode,
-     no prefers-color-scheme. */
+     equal the header blue; the CTA banner is the same #1a9bf0 and its
+     button is white with #1a9bf0 text so it stays visible. Light-only
+     site: no dark mode, no prefers-color-scheme. */
   --navy: #1a9bf0;
-  --navy-2: #1A9BF0;
+  --navy-2: #1a9bf0;
   --whatsapp: #25d366;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
