@@ -32,7 +32,10 @@ html[lang="bn"] {
 :root {
   color-scheme: light;
   /* Baraka Tutors brand — Tutor.com theme (#8), chosen by the user:
-     blue #1E8CC8 header and buttons, sky-blue accent (#7CC7E8 / #157AAD).
+     blue #1A9BF0 header and buttons, sky-blue accent (#79C2F2 / #0F7DC2).
+     (Theme blue changed #1E8CC8 → #1A9BF0 at the owner's word, 2026-11-30;
+     the whole blue family — strong/bright/sky/soft shades and the blue
+     rgba shadows — moved with it.)
      The yellow accent was removed at the user's word — he did not like
      the yellow/gold. The charcoal header was removed at the user's word
      — the header is the same blue as the buttons. Light mode only. */
@@ -42,24 +45,24 @@ html[lang="bn"] {
   --text: #1a1a1a;
   --dim: #5b6670;
   --border: #e0e4e8;
-  --accent: #1e8cc8;
-  --accent-strong: #157aad;
-  --accent-soft: #e3f2fa;
-  --header-bg: #1e8cc8;
-  --teal: #1e8cc8;
-  --teal-strong: #157aad;
-  --teal-bright: #35a5dc;
-  --teal-soft: #e3f2fa;
-  --sky: #157aad;
-  --sky-soft: #e3f2fa;
-  /* Owner's word (2026-11-24): the header colour #1E8CC8 is the colour
+  --accent: #1a9bf0;
+  --accent-strong: #0f7dc2;
+  --accent-soft: #e3f2fd;
+  --header-bg: #1a9bf0;
+  --teal: #1a9bf0;
+  --teal-strong: #0f7dc2;
+  --teal-bright: #45adf2;
+  --teal-soft: #e3f2fd;
+  --sky: #0f7dc2;
+  --sky-soft: #e3f2fd;
+  /* Owner's word (2026-11-24): the header colour #1a9bf0 is the colour
      everywhere — no dark navy anywhere on the site. The old navy tokens
      now equal the header blue; the CTA banner uses the slightly deeper
-     accent-strong #157AAD (still the header-blue family) so its blue
+     accent-strong #0f7dc2 (still the header-blue family) so its blue
      button stays visible. Light-only site: no dark mode,
      no prefers-color-scheme. */
-  --navy: #1e8cc8;
-  --navy-2: #157aad;
+  --navy: #1a9bf0;
+  --navy-2: #0f7dc2;
   --whatsapp: #25d366;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;

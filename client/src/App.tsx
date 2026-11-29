@@ -282,7 +282,7 @@ function PostCard({
   const num = (n: number | string) => fmtNum(n, lang);
   const isGuardian = post.kind === "guardian";
   return (
-    <article className="flex flex-col rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(30,140,200,0.06)]">
+    <article className="flex flex-col rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(26,155,240,0.06)]">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <Chip tone={isGuardian ? "blue" : "green"}>
@@ -4731,7 +4731,7 @@ function ChatWidget() {
         aria-label={t("chatOpenAria")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-24 right-3 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--teal)] text-2xl shadow-[0_8px_24px_rgba(30,140,200,0.45)] ring-2 ring-white sm:bottom-6 sm:right-6"
+        className="fixed bottom-24 right-3 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--teal)] text-2xl shadow-[0_8px_24px_rgba(26,155,240,0.45)] ring-2 ring-white sm:bottom-6 sm:right-6"
       >
         {open ? <IconX className="h-6 w-6" /> : <IconChat className="h-6 w-6" />}
       </button>
@@ -4739,7 +4739,7 @@ function ChatWidget() {
       {open ? (
         <section
           aria-label={t("chatTitle")}
-          className="fixed inset-x-3 bottom-40 z-50 flex h-[min(540px,62vh)] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_18px_50px_rgba(30,140,200,0.35)] sm:inset-x-auto sm:bottom-24 sm:right-6 sm:h-[540px] sm:w-[380px]"
+          className="fixed inset-x-3 bottom-40 z-50 flex h-[min(540px,62vh)] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_18px_50px_rgba(26,155,240,0.35)] sm:inset-x-auto sm:bottom-24 sm:right-6 sm:h-[540px] sm:w-[380px]"
         >
           <header className="shrink-0 bg-[var(--header-bg)] px-4 py-3">
             <p className="text-base font-bold text-white"><IconChat className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("chatTitle")}</p>
@@ -5172,7 +5172,7 @@ function Home({
 
           {/* Segmented toggle — guardian requests / tutor offers. */}
           <div
-            className="mt-8 inline-flex rounded-xl border border-[#cfe3f2] bg-white p-1 shadow-[0_2px_10px_rgba(30,140,200,0.10)]"
+            className="mt-8 inline-flex rounded-xl border border-[#cfe3f2] bg-white p-1 shadow-[0_2px_10px_rgba(26,155,240,0.10)]"
             role="group"
             aria-label={t("postTypeAria")}
           >
@@ -5200,7 +5200,7 @@ function Home({
 
           {/* Pill search bar — subject dropdown | area input | Search. */}
           <form
-            className="mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(30,140,200,0.16)] ring-1 ring-[#d7e9f5] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
+            className="mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(26,155,240,0.16)] ring-1 ring-[#d7e9f5] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
             onSubmit={(e) => {
               e.preventDefault();
               onHeroSearch(heroKind, heroSubject, heroArea);
@@ -5250,7 +5250,7 @@ function Home({
             <button
               type="button"
               onClick={onFindTutor}
-              className="rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-[0_6px_18px_rgba(30,140,200,0.35)]"
+              className="rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-[0_6px_18px_rgba(26,155,240,0.35)]"
             >
               {t("heroFindBtn")} →
             </button>
@@ -5264,7 +5264,7 @@ function Home({
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-semibold text-[#41607c]">
             <span><IconBoard className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--accent)]" /> {t("trustStripPosts", { n: num(totalPosts) })}</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[var(--accent-strong)] shadow-[0_2px_8px_rgba(30,140,200,0.14)] ring-1 ring-[#d7e9f5]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[var(--accent-strong)] shadow-[0_2px_8px_rgba(26,155,240,0.14)] ring-1 ring-[#d7e9f5]">
               <IconShieldCheck className="h-4 w-4" /> {t("trustStripVerified")}
             </span>
             <span><IconPin className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--accent)]" /> {t("trustStripArea")}</span>
@@ -5277,7 +5277,7 @@ function Home({
         {statCards.map((s) => (
           <div
             key={s.label}
-            className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(30,140,200,0.06)]"
+            className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(26,155,240,0.06)]"
           >
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-strong)]">
               {s.icon}
@@ -5302,7 +5302,7 @@ function Home({
               key={u}
               type="button"
               onClick={() => onSelectUni(u)}
-              className="flex flex-col items-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-5 shadow-[0_1px_2px_rgba(30,140,200,0.06)] transition-colors hover:border-[var(--accent)]"
+              className="flex flex-col items-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-5 shadow-[0_1px_2px_rgba(26,155,240,0.06)] transition-colors hover:border-[var(--accent)]"
             >
               <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-strong)]">
                 <IconGradCap className="h-8 w-8" />
@@ -5321,7 +5321,7 @@ function Home({
           {steps.map((s) => (
             <div
               key={s.n}
-              className="relative rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 text-center shadow-[0_1px_2px_rgba(30,140,200,0.06)]"
+              className="relative rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 text-center shadow-[0_1px_2px_rgba(26,155,240,0.06)]"
             >
               <span className="absolute left-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent)] text-sm font-bold text-white">
                 {num(s.n)}
@@ -5351,7 +5351,7 @@ function Home({
           <button
             type="button"
             onClick={onBecomeTutor}
-            className="mt-5 rounded-full bg-white px-5 py-2.5 text-base font-bold text-[#157aad]"
+            className="mt-5 rounded-full bg-white px-5 py-2.5 text-base font-bold text-[#0f7dc2]"
           >
             {t("becomeTutorBtn")}
           </button>
@@ -5362,7 +5362,7 @@ function Home({
               key={w}
               className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-medium sm:text-base"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#35a5dc] text-white">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#45adf2] text-white">
                 <IconCheck className="h-4 w-4" />
               </span>
               {w}
@@ -5386,7 +5386,7 @@ function Home({
                 e.preventDefault();
                 onOpenArea(a.slug);
               }}
-              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--accent-strong)] shadow-[0_1px_2px_rgba(30,140,200,0.06)]"
+              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--accent-strong)] shadow-[0_1px_2px_rgba(26,155,240,0.06)]"
             >
               <IconPin className="mr-1 inline h-4 w-4 align-[-2px]" />
               {lang === "en" ? `${a.en}, Rangpur` : `${a.bn}, রংপুর`}
@@ -5398,7 +5398,7 @@ function Home({
               e.preventDefault();
               onOpenFees();
             }}
-            className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--accent-strong)] shadow-[0_1px_2px_rgba(30,140,200,0.06)]"
+            className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--accent-strong)] shadow-[0_1px_2px_rgba(26,155,240,0.06)]"
           >
             {t("feesLinkLabel")}
           </a>
@@ -5448,7 +5448,7 @@ function FaqSection({ faq, heading }: { faq: FaqEntry[]; heading?: boolean }) {
         {faq.map((f) => (
           <details
             key={f.q.bn}
-            className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-[0_1px_2px_rgba(30,140,200,0.06)]"
+            className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-[0_1px_2px_rgba(26,155,240,0.06)]"
           >
             <summary className="cursor-pointer list-none">
               <h3 className="inline text-base font-bold text-[var(--text)] sm:text-lg">{f.q[lang]}</h3>
@@ -6378,7 +6378,7 @@ export function App() {
           menu collapses into a hamburger dropdown. */}
       <header
         className={`sticky top-0 z-40 border-b bg-white/95 pt-safe backdrop-blur transition-shadow duration-300 ${
-          scrolled ? "border-[#d7e9f5] shadow-[0_6px_24px_rgba(30,140,200,0.12)]" : "border-[var(--border)]"
+          scrolled ? "border-[#d7e9f5] shadow-[0_6px_24px_rgba(26,155,240,0.12)]" : "border-[var(--border)]"
         }`}
       >
         <div className="mx-auto max-w-6xl px-4 py-2.5">
@@ -6501,7 +6501,7 @@ export function App() {
             </div>
           </div>
           {menuOpen ? (
-            <nav className="mt-2 flex flex-col gap-1 rounded-2xl border border-[#e2edf5] bg-white p-2 shadow-[0_10px_30px_rgba(30,140,200,0.12)] lg:hidden" aria-label={t("mainMenu")}>
+            <nav className="mt-2 flex flex-col gap-1 rounded-2xl border border-[#e2edf5] bg-white p-2 shadow-[0_10px_30px_rgba(26,155,240,0.12)] lg:hidden" aria-label={t("mainMenu")}>
               {navItems.map((n) => (
                 <button
                   key={n.key}
