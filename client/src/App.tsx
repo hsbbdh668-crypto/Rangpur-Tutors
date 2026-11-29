@@ -5417,12 +5417,12 @@ function Home({
               onClick={onFindTutor}
               className="rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,155,240,0.4)]"
             >
-              {t("heroFindBtn")} <span aria-hidden="true">→</span>
+              {t("heroFindBtn")}
             </button>
             <button
               type="button"
               onClick={onBrowseJobs}
-              className="rounded-full border border-[rgba(26,155,240,0.35)] bg-white px-6 py-3 text-base font-semibold text-[var(--accent-strong)]"
+              className="rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,155,240,0.4)]"
             >
               {t("heroJobsBtn")}
             </button>
