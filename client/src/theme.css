@@ -18,13 +18,17 @@
   --text-3xl--line-height: 36px;
   --text-4xl: 36px;
   --text-4xl--line-height: 40px;
-  --font-sans: "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Latin text renders in the system UI font; any Bengali glyph falls
+     through to Anek Bangla (loaded via <link> in client/index.html), so
+     Bengali words keep the Bangla font in BOTH language modes. The old
+     stack led with "Hind Siliguri", which is never loaded, so in English
+     mode Bengali text dropped to an arbitrary device font instead. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Anek Bangla", "Hind Siliguri", "Noto Sans Bengali", sans-serif;
 }
 
-/* Bangla mode only: Anek Bangla (loaded via <link> in client/index.html).
-   English mode keeps the default --font-sans stack from @theme untouched.
-   This unlayered rule wins over the layered :root variable, and body
-   already uses font-family: var(--font-sans). */
+/* Bangla mode: Anek Bangla leads the stack for every glyph. This
+   unlayered rule wins over the layered :root variable, and body already
+   uses font-family: var(--font-sans). */
 html[lang="bn"] {
   --font-sans: "Anek Bangla", "Hind Siliguri", "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", sans-serif;
 }

@@ -10,6 +10,7 @@ CLASSES,
 SUBJECTS,
 REPORT_REASONS,
 areaLabel,
+canonicalAreaQuery,
 classLabel,
 fmtNum,
 fullDate,
@@ -5124,6 +5125,49 @@ function Home({
   const [heroKind, setHeroKind] = useState<"tutor" | "guardian">("guardian");
   const [heroSubject, setHeroSubject] = useState("");
   const [heroArea, setHeroArea] = useState("");
+  /* Subject picker + area suggestions: custom dropdowns (the native
+     <select> popup rendered its options cramped against the lines and
+     can't be styled). Both close on an outside tap or Escape, and the
+     highlighted row is driven by the arrow keys. */
+  const [subjectOpen, setSubjectOpen] = useState(false);
+  const [subjectActive, setSubjectActive] = useState(0);
+  const [areaOpen, setAreaOpen] = useState(false);
+  const [areaActive, setAreaActive] = useState(-1);
+  const subjectBoxRef = useRef<HTMLDivElement>(null);
+  const areaBoxRef = useRef<HTMLDivElement>(null);
+  const subjectOptions = useMemo(
+    () => [
+      { value: "", label: t("heroSubjectPh") },
+      ...SUBJECTS.map((s) => ({ value: s, label: subjectLabel(s, lang) })),
+    ],
+    [lang, t],
+  );
+  const areaMatches = useMemo(() => {
+    const q = heroArea.trim().toLowerCase();
+    if (!q) return [] as string[];
+    return AREAS.filter(
+      (a) => a.toLowerCase().includes(q) || areaLabel(a, "en").toLowerCase().includes(q),
+    ).slice(0, 6);
+  }, [heroArea]);
+  useEffect(() => {
+    if (!subjectOpen && !areaOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (subjectBoxRef.current && !subjectBoxRef.current.contains(target)) setSubjectOpen(false);
+      if (areaBoxRef.current && !areaBoxRef.current.contains(target)) setAreaOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [subjectOpen, areaOpen]);
+  const pickSubject = (value: string) => {
+    setHeroSubject(value);
+    setSubjectOpen(false);
+  };
+  const pickArea = (a: string) => {
+    setHeroArea(areaLabel(a, lang));
+    setAreaOpen(false);
+    setAreaActive(-1);
+  };
   const statsQuery = useQuery({ queryKey: ["stats"], queryFn: () => api.getStats({}) });
   const stats = statsQuery.data;
   const totalPosts = stats?.totalPosts ?? (stats ? stats.guardianPosts + stats.tutorPosts : 0);
@@ -5198,45 +5242,166 @@ function Home({
             ))}
           </div>
 
-          {/* Pill search bar — subject dropdown | area input | Search. */}
+          {/* Pill search bar — subject dropdown | area input with
+              suggestions | Search. Minimal white panels in the theme
+              blue, options with comfortable row padding. */}
           <form
             className="mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(26,155,240,0.16)] ring-1 ring-[rgba(26,155,240,0.22)] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
             onSubmit={(e) => {
               e.preventDefault();
-              onHeroSearch(heroKind, heroSubject, heroArea);
+              setSubjectOpen(false);
+              setAreaOpen(false);
+              onHeroSearch(heroKind, heroSubject, canonicalAreaQuery(heroArea));
             }}
           >
-            <label className="flex min-w-0 items-center gap-2 px-3 sm:w-52 sm:shrink-0">
-              <IconBoard className="h-5 w-5 shrink-0 text-[var(--accent)]" />
-              <span className="sr-only">{t("fSubject")}</span>
-              <select
+            <div ref={subjectBoxRef} className="relative sm:w-56 sm:shrink-0">
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={subjectOpen}
                 aria-label={t("fSubject")}
-                value={heroSubject}
-                onChange={(e) => setHeroSubject(e.target.value)}
-                className="w-full min-w-0 appearance-none truncate bg-transparent py-2 text-sm font-semibold text-[var(--text)] outline-none sm:text-base"
+                onClick={() => {
+                  setSubjectActive(Math.max(0, subjectOptions.findIndex((o) => o.value === heroSubject)));
+                  setSubjectOpen((v) => !v);
+                  setAreaOpen(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setSubjectOpen(false);
+                  if (!subjectOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                    e.preventDefault();
+                    setSubjectActive(Math.max(0, subjectOptions.findIndex((o) => o.value === heroSubject)));
+                    setSubjectOpen(true);
+                    return;
+                  }
+                  if (subjectOpen && e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setSubjectActive((i) => Math.min(subjectOptions.length - 1, i + 1));
+                  }
+                  if (subjectOpen && e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setSubjectActive((i) => Math.max(0, i - 1));
+                  }
+                  if (subjectOpen && e.key === "Enter") {
+                    e.preventDefault();
+                    const o = subjectOptions[subjectActive];
+                    if (o) pickSubject(o.value);
+                  }
+                }}
+                className="flex w-full min-w-0 items-center gap-2 rounded-full px-3 py-2 text-left outline-none transition-colors hover:bg-[rgba(26,155,240,0.06)] focus-visible:bg-[rgba(26,155,240,0.06)]"
               >
-                <option value="">{t("heroSubjectPh")}</option>
-                {SUBJECTS.map((s) => (
-                  <option key={s} value={s}>
-                    {subjectLabel(s, lang)}
-                  </option>
-                ))}
-              </select>
-              <IconChevronDown className="h-4 w-4 shrink-0 text-[var(--dim)]" />
-            </label>
+                <IconBoard className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                <span
+                  className={`min-w-0 flex-1 truncate text-sm font-semibold sm:text-base ${
+                    heroSubject ? "text-[var(--text)]" : "text-[var(--dim)]"
+                  }`}
+                >
+                  {heroSubject ? subjectLabel(heroSubject, lang) : t("heroSubjectPh")}
+                </span>
+                <IconChevronDown
+                  className={`h-4 w-4 shrink-0 text-[var(--dim)] transition-transform ${subjectOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              {subjectOpen ? (
+                <ul
+                  role="listbox"
+                  aria-label={t("fSubject")}
+                  className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
+                >
+                  {subjectOptions.map((o, i) => {
+                    const selected = heroSubject === o.value;
+                    return (
+                      <li key={o.value || "__any"} role="option" aria-selected={selected}>
+                        <button
+                          type="button"
+                          onClick={() => pickSubject(o.value)}
+                          onMouseEnter={() => setSubjectActive(i)}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3.5 py-2.5 text-[15px] leading-relaxed ${
+                            selected
+                              ? "bg-[rgba(26,155,240,0.1)] font-bold text-[var(--accent)]"
+                              : i === subjectActive
+                                ? "bg-[rgba(26,155,240,0.06)] font-medium text-[var(--text)]"
+                                : "font-medium text-[var(--text)]"
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                          {selected ? <IconCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" /> : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+            </div>
             <span aria-hidden="true" className="hidden h-8 w-px bg-[rgba(26,155,240,0.15)] sm:block" />
-            <label className="flex min-w-0 flex-1 items-center gap-2 px-3">
-              <IconPin className="h-5 w-5 shrink-0 text-[var(--accent)]" />
-              <span className="sr-only">{t("fArea")}</span>
-              <input
-                type="text"
-                value={heroArea}
-                onChange={(e) => setHeroArea(e.target.value)}
-                placeholder={t("heroAreaPh")}
-                aria-label={t("fArea")}
-                className="w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[var(--text)] outline-none placeholder:text-[var(--dim)] sm:text-base"
-              />
-            </label>
+            <div ref={areaBoxRef} className="relative min-w-0 flex-1">
+              <label className="flex min-w-0 items-center gap-2 px-3">
+                <IconPin className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                <span className="sr-only">{t("fArea")}</span>
+                <input
+                  type="text"
+                  value={heroArea}
+                  role="combobox"
+                  aria-expanded={areaOpen && areaMatches.length > 0}
+                  aria-controls="hero-area-suggestions"
+                  aria-autocomplete="list"
+                  aria-activedescendant={areaActive >= 0 ? `hero-area-opt-${areaActive}` : undefined}
+                  onChange={(e) => {
+                    setHeroArea(e.target.value);
+                    setAreaOpen(true);
+                    setAreaActive(-1);
+                  }}
+                  onFocus={() => setAreaOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setAreaOpen(false);
+                    if (e.key === "ArrowDown" && areaMatches.length > 0) {
+                      e.preventDefault();
+                      setAreaOpen(true);
+                      setAreaActive((i) => Math.min(areaMatches.length - 1, i + 1));
+                    }
+                    if (e.key === "ArrowUp" && areaMatches.length > 0) {
+                      e.preventDefault();
+                      setAreaActive((i) => Math.max(-1, i - 1));
+                    }
+                    if (e.key === "Enter" && areaOpen && areaActive >= 0) {
+                      const a = areaMatches[areaActive];
+                      if (a) {
+                        e.preventDefault();
+                        pickArea(a);
+                      }
+                    }
+                  }}
+                  placeholder={t("heroAreaPh")}
+                  aria-label={t("fArea")}
+                  className="w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[var(--text)] outline-none placeholder:text-[var(--dim)] sm:text-base"
+                />
+              </label>
+              {areaOpen && areaMatches.length > 0 ? (
+                <ul
+                  id="hero-area-suggestions"
+                  role="listbox"
+                  aria-label={t("fArea")}
+                  className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
+                >
+                  {areaMatches.map((a, i) => (
+                    <li key={a} id={`hero-area-opt-${i}`} role="option" aria-selected={i === areaActive}>
+                      <button
+                        type="button"
+                        onClick={() => pickArea(a)}
+                        onMouseEnter={() => setAreaActive(i)}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[15px] leading-relaxed ${
+                          i === areaActive
+                            ? "bg-[rgba(26,155,240,0.08)] font-semibold text-[var(--text)]"
+                            : "font-medium text-[var(--text)]"
+                        }`}
+                      >
+                        <IconPin className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                        <span className="min-w-0 flex-1 truncate">{areaLabel(a, lang)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
             <button
               type="submit"
               className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#1a9bf0] px-7 py-3 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,155,240,0.4)]"
@@ -5250,9 +5415,9 @@ function Home({
             <button
               type="button"
               onClick={onFindTutor}
-              className="rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-[0_6px_18px_rgba(26,155,240,0.35)]"
+              className="rounded-full border border-[rgba(26,155,240,0.45)] bg-white px-6 py-3 text-base font-bold text-[#1a9bf0] shadow-[0_4px_14px_rgba(26,155,240,0.16)] transition-colors hover:bg-[rgba(26,155,240,0.08)]"
             >
-              {t("heroFindBtn")} →
+              {t("heroFindBtn")} <span aria-hidden="true" className="text-[#1a9bf0]">→</span>
             </button>
             <button
               type="button"
@@ -5620,9 +5785,9 @@ function AreaView({
         <button
           type="button"
           onClick={onFindTutor}
-          className="mt-5 rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-lg"
+          className="mt-5 rounded-full border border-[rgba(26,155,240,0.45)] bg-white px-6 py-3 text-base font-bold text-[#1a9bf0] shadow-[0_4px_14px_rgba(26,155,240,0.16)] transition-colors hover:bg-[rgba(26,155,240,0.08)]"
         >
-          {t("heroFindBtn")} →
+          {t("heroFindBtn")} <span aria-hidden="true" className="text-[#1a9bf0]">→</span>
         </button>
       </section>
 
@@ -5673,9 +5838,9 @@ function FeesView({
         <button
           type="button"
           onClick={onFindTutor}
-          className="mt-5 rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-lg"
+          className="mt-5 rounded-full border border-[rgba(26,155,240,0.45)] bg-white px-6 py-3 text-base font-bold text-[#1a9bf0] shadow-[0_4px_14px_rgba(26,155,240,0.16)] transition-colors hover:bg-[rgba(26,155,240,0.08)]"
         >
-          {t("heroFindBtn")} →
+          {t("heroFindBtn")} <span aria-hidden="true" className="text-[#1a9bf0]">→</span>
         </button>
       </section>
 
