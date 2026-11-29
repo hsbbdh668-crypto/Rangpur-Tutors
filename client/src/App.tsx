@@ -5702,7 +5702,7 @@ function Home({
               suggestions | Search. Minimal white panels in the theme
               blue, options with comfortable row padding. */}
           <form
-            className="mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(26,155,240,0.16)] ring-1 ring-[rgba(26,155,240,0.22)] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
+            className="relative z-40 mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(26,155,240,0.16)] ring-1 ring-[rgba(26,155,240,0.22)] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
             onSubmit={(e) => {
               e.preventDefault();
               setSubjectOpen(false);
@@ -5761,7 +5761,7 @@ function Home({
                 <ul
                   role="listbox"
                   aria-label={t("fSubject")}
-                  className="anim-pop absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
+                  className="anim-pop absolute inset-x-0 top-full z-50 mt-2 max-h-60 overflow-y-auto rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)] sm:max-h-72"
                 >
                   {subjectOptions.map((o, i) => {
                     const selected = heroSubject === o.value;
@@ -5836,7 +5836,7 @@ function Home({
                   id="hero-area-suggestions"
                   role="listbox"
                   aria-label={t("fArea")}
-                  className="anim-pop absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
+                  className="anim-pop absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl bg-white p-1.5 text-left shadow-[0_18px_44px_rgba(26,155,240,0.22)] ring-1 ring-[rgba(26,155,240,0.18)]"
                 >
                   {areaMatches.map((a, i) => (
                     <li key={a} id={`hero-area-opt-${i}`} role="option" aria-selected={i === areaActive}>
