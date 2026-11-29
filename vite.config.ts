@@ -115,6 +115,7 @@ export default defineConfig({
     alias: [
       { find: "@hatch/space-sdk/client", replacement: shimPath },
       { find: "@hatch/space-sdk/fields", replacement: shimPath },
+      { find: "@hatch/space-sdk/pdf", replacement: shimPath },
       // App.tsx: import barakaLogo from "./assets/baraka-logo.webp"
       // NOTE: Vite aliases do a substring replace of `find` in the import
       // specifier, so `find` must match the WHOLE specifier — a trailing

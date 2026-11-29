@@ -133,3 +133,8 @@ export async function fileToBase64(file: File): Promise<string> {
   }
   return btoa(binary);
 }
+
+
+export function PdfViewer(_props: Record<string, unknown>): null {
+  return null;
+}
