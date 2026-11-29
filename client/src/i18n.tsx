@@ -21,7 +21,6 @@ const S = {
   appName: { bn: "বারাকা টিউটরস", en: "Baraka Tutors" },
   appSub: { bn: "Baraka Tutors · রংপুর", en: "Rangpur, Bangladesh" },
   navBoard: { bn: "বোর্ড", en: "Board" },
-  navPost: { bn: "পোস্ট করুন", en: "Post" },
   navFavorites: { bn: "প্রিয়", en: "Favorites" },
   navAdmin: { bn: "অ্যাডমিন", en: "Admin" },
   mainMenu: { bn: "প্রধান মেনু", en: "Main menu" },
@@ -37,6 +36,10 @@ const S = {
 
   /* landing (Tasnim-style home) */
   navHome: { bn: "হোম", en: "Home" },
+  navPost: { bn: "পোস্ট", en: "Post" },
+  navPostDin: { bn: "পোস্ট দিন", en: "Post Now" },
+  navSearch: { bn: "খুঁজুন", en: "Find" },
+  navLogin: { bn: "লগইন", en: "Login" },
   navFindTutor: { bn: "টিউটর খুঁজুন", en: "Find a Tutor" },
   navJobs: { bn: "টিউশন জব", en: "Tuition Jobs" },
   navAbout: { bn: "অ্যাবাউট", en: "About" },
@@ -56,6 +59,14 @@ const S = {
   },
   heroFindBtn: { bn: "টিউটর খুঁজুন", en: "Find a Tutor" },
   heroJobsBtn: { bn: "টিউশন জব দেখুন", en: "Browse Tuition Jobs" },
+  /* Hero restyle (Property64-style heading section): kicker line above the
+     H1, segmented toggle + pill search bar. All Baraka Tutors' own words. */
+  heroKicker: { bn: "রংপুরের টিউশন মার্কেটপ্লেস", en: "RANGPUR TUITION MARKETPLACE" },
+  heroSearchBtn: { bn: "খুঁজুন", en: "Search" },
+  heroSubjectPh: { bn: "বিষয় বেছে নিন", en: "Subject" },
+  heroAreaPh: { bn: "এলাকার নাম লিখুন", en: "Enter an area" },
+  heroFreeBadge: { bn: "ফ্রি", en: "FREE" },
+  headerPostBtn: { bn: "+ পোস্ট দিন", en: "+ Post" },
   trustStripPosts: { bn: "{n}টি টিউশন পোস্ট", en: "{n} tuition posts" },
   trustStripVerified: { bn: "যাচাইকৃত টিউটর প্রোফাইল", en: "Verified tutor profiles" },
   trustStripArea: { bn: "রংপুরের সব এলাকা", en: "Every area of Rangpur" },
@@ -202,7 +213,7 @@ const S = {
     en: "Search by subject, area or tutor name…",
   },
   kindAll: { bn: "সব পোস্ট", en: "All posts" },
-  kindGuardian: { bn: "টিউশন চাই (গার্ডিয়ান)", en: "Tuition wanted (Guardian)" },
+  kindGuardian: { bn: "গার্ডিয়ান টিউশন চাই", en: "Tuition wanted (Guardian)" },
   kindTutor: { bn: "টিউটর অফার", en: "Tutor offers" },
   postTypeAria: { bn: "পোস্টের ধরন", en: "Post type" },
   filtersBtn: { bn: "ফিল্টার", en: "Filters" },

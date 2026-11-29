@@ -57,10 +57,12 @@ import {
   IconAlert,
   IconArrowLeft,
   IconBoard,
+  IconBell,
   IconBot,
   IconBookmark,
   IconChat,
   IconCheck,
+  IconChevronDown,
   IconCheckCircle,
   IconClock,
   IconExternal,
@@ -77,6 +79,7 @@ import {
   IconPin,
   IconPlusCircle,
   IconRocket,
+  IconSearch,
   IconSend,
   IconSettings,
   IconShieldCheck,
@@ -2944,6 +2947,7 @@ function PosterPanel() {
             <label className="mb-3 block">
               <span className="mb-1 block text-sm font-semibold text-[var(--text)]">{t("posterNameLabel")}</span>
               <input
+                {...FIELDS.posterSignup.name}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[var(--text)]"
@@ -2953,6 +2957,7 @@ function PosterPanel() {
           <label className="mb-3 block">
             <span className="mb-1 block text-sm font-semibold text-[var(--text)]">{t("posterPhoneLabel")}</span>
             <input
+              {...FIELDS.posterSignup.phone}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               inputMode="tel"
@@ -2963,6 +2968,7 @@ function PosterPanel() {
           <label className="mb-3 block">
             <span className="mb-1 block text-sm font-semibold text-[var(--text)]">{t("posterPasswordLabel")}</span>
             <input
+              {...FIELDS.posterSignup.password}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -3247,6 +3253,7 @@ function AdminPoster({ passcode }: { passcode: string }) {
         </label>
         <p className="mb-2 text-xs text-[var(--dim)]">{t("posterAdminTextHint")}</p>
         <textarea
+          {...FIELDS.adminPosterSetText.text}
           id="poster-post-text"
           value={text}
           onChange={(e) => {
@@ -3341,12 +3348,14 @@ function AdminPoster({ passcode }: { passcode: string }) {
         <div className="mt-4 border-t border-[var(--border)] pt-3">
           <h4 className="mb-2 text-sm font-bold text-[var(--text)]">{t("posterAddGroupTitle")}</h4>
           <input
+            {...FIELDS.adminPosterAddGroup.name}
             value={groupName}
             onChange={(e) => setGroupName(e.target.value)}
             placeholder={t("posterGroupNameLabel")}
             className="mb-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
           />
           <input
+            {...FIELDS.adminPosterAddGroup.url}
             value={groupUrl}
             onChange={(e) => setGroupUrl(e.target.value)}
             placeholder={t("posterGroupUrlLabel")}
@@ -4718,6 +4727,7 @@ function ChatWidget() {
       )}
       <button
         type="button"
+        id="chat-toggle-btn"
         aria-label={t("chatOpenAria")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -5030,6 +5040,66 @@ const UNIVERSITIES = [
   "সরকারি রোকেয়া মহিলা কলেজ",
 ];
 
+/* Faint blueprint-style building line-art for the hero backdrop
+   (Property64-screenshot style, drawn for Baraka Tutors — no copied
+   artwork). Stroke-only, brand blue, rendered at low opacity. */
+function HeroBlueprint() {
+  const win = (x: number, y: number, cols: number, rows: number, dx = 26, dy = 30, w = 13, h = 15) => {
+    const rects = [];
+    for (let c = 0; c < cols; c++)
+      for (let r = 0; r < rows; r++)
+        rects.push(<rect key={`${x}-${y}-${c}-${r}`} x={x + c * dx} y={y + r * dy} width={w} height={h} rx="1.5" />);
+    return rects;
+  };
+  return (
+    <svg
+      viewBox="0 0 1440 460"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+      focusable="false"
+      className="pointer-events-none absolute inset-0 h-full w-full text-[var(--accent)] opacity-[0.13]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    >
+      {/* left building cluster */}
+      <rect x="30" y="150" width="150" height="270" />
+      {win(52, 172, 4, 7)}
+      <rect x="180" y="90" width="190" height="330" />
+      {win(204, 116, 5, 9)}
+      <rect x="196" y="66" width="60" height="24" />
+      {/* centre-left tower */}
+      <rect x="420" y="130" width="130" height="290" />
+      {win(440, 152, 3, 8)}
+      <path d="M420 130 L485 96 L550 130" />
+      {/* centre building behind the headline */}
+      <rect x="600" y="180" width="240" height="240" />
+      {win(626, 202, 6, 6)}
+      <rect x="690" y="150" width="60" height="30" />
+      {/* centre-right tower */}
+      <rect x="890" y="105" width="160" height="315" />
+      {win(912, 128, 4, 9)}
+      <rect x="940" y="80" width="60" height="25" />
+      {/* right building cluster */}
+      <rect x="1090" y="160" width="140" height="260" />
+      {win(1110, 182, 3, 7)}
+      <rect x="1230" y="120" width="180" height="300" />
+      {win(1254, 144, 4, 8)}
+      {/* trees */}
+      <g>
+        <circle cx="392" cy="368" r="24" />
+        <path d="M392 392 V420 M578 380 v40 M1072 384 v36" />
+        <circle cx="578" cy="356" r="20" />
+        <circle cx="1072" cy="362" r="18" />
+      </g>
+      {/* ground line + road perspective */}
+      <path d="M0 420 H1440" />
+      <path d="M120 460 L560 420 M1320 460 L880 420 M0 446 H1440" strokeDasharray="10 12" />
+      <path d="M660 460 L716 420 M780 460 L724 420" />
+    </svg>
+  );
+}
+
 function Home({
   onFindTutor,
   onBrowseJobs,
@@ -5037,6 +5107,7 @@ function Home({
   onSelectUni,
   onOpenArea,
   onOpenFees,
+  onHeroSearch,
 }: {
   onFindTutor: () => void;
   onBrowseJobs: () => void;
@@ -5044,9 +5115,15 @@ function Home({
   onSelectUni: (name: string) => void;
   onOpenArea: (slug: string) => void;
   onOpenFees: () => void;
+  onHeroSearch: (kind: "tutor" | "guardian", subject: string, areaQuery: string) => void;
 }) {
   const { lang, t } = useLang();
   const num = (n: number | string) => fmtNum(n, lang);
+  /* Hero search (Property64-style): segmented kind toggle + subject
+     dropdown + area text input, submitted into the board filters. */
+  const [heroKind, setHeroKind] = useState<"tutor" | "guardian">("guardian");
+  const [heroSubject, setHeroSubject] = useState("");
+  const [heroArea, setHeroArea] = useState("");
   const statsQuery = useQuery({ queryKey: ["stats"], queryFn: () => api.getStats({}) });
   const stats = statsQuery.data;
   const totalPosts = stats?.totalPosts ?? (stats ? stats.guardianPosts + stats.tutorPosts : 0);
@@ -5069,43 +5146,129 @@ function Home({
 
   return (
     <div>
-      {/* Hero — blue gradient, no external photo dependency. */}
-      <section className="rounded-3xl bg-gradient-to-br from-[#35a5dc] via-[var(--accent)] to-[#157aad] px-5 py-10 text-white sm:px-10 sm:py-14">
-        <span className="inline-block rounded-full border border-white/40 bg-white/15 px-3.5 py-1.5 text-xs font-semibold sm:text-sm">
-          {t("heroBadge")}
-        </span>
-        {/* The page's single H1 (SEO spec P0 #4) — big, bold, white,
-            text unchanged in wording: "রংপুরে সঠিক হোম টিউটর খুঁজুন". */}
-        <h1 className="mt-4 max-w-2xl text-3xl font-extrabold leading-tight sm:text-5xl">
-          {t("heroTitleStart")}
-          <span className="text-4xl font-black text-white sm:text-6xl">{"\u00A0"}{t("heroTitleAccent")}</span>{" "}
-          {t("heroTitleEnd")}
-        </h1>
-        <p className="mt-3 max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">
-          {t("heroSub")}
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={onFindTutor}
-            className="rounded-full bg-white px-6 py-3 text-base font-bold text-[#157aad] shadow-lg"
+      {/* Hero — Property64-screenshot style, Baraka Tutors' own words:
+          pale-blue blueprint backdrop, letter-spaced eyebrow with side
+          rules, big dark-navy headline, segmented toggle, pill search. */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#d7e9f5] bg-gradient-to-b from-[#e8f3fb] via-[#eef7fd] to-white px-5 pb-12 pt-12 text-center sm:px-10 sm:pb-16 sm:pt-16">
+        <HeroBlueprint />
+        <div className="relative">
+          {/* Eyebrow — small blue line with short rules on both sides. */}
+          <p className={`flex items-center justify-center gap-3 text-[11px] font-bold text-[var(--accent)] sm:text-xs ${lang === "en" ? "uppercase tracking-[0.28em]" : "tracking-wide"}`}>
+            <span aria-hidden="true" className="h-px w-8 bg-[var(--accent)]/60 sm:w-12" />
+            {t("heroKicker")}
+            <span aria-hidden="true" className="h-px w-8 bg-[var(--accent)]/60 sm:w-12" />
+          </p>
+          {/* The page's single H1 (SEO spec P0 #4) — wording unchanged:
+              "রংপুরে সঠিক হোম টিউটর খুঁজুন", now dark navy like the
+              reference headline. */}
+          <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-[1.15] text-[#0b2a44] sm:text-6xl">
+            {t("heroTitleStart")}
+            <span>{"\u00A0"}{t("heroTitleAccent")}</span>{" "}
+            {t("heroTitleEnd")}
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#41607c] sm:text-lg">
+            {t("heroSub")}
+          </p>
+
+          {/* Segmented toggle — guardian requests / tutor offers. */}
+          <div
+            className="mt-8 inline-flex rounded-xl border border-[#cfe3f2] bg-white p-1 shadow-[0_2px_10px_rgba(30,140,200,0.10)]"
+            role="group"
+            aria-label={t("postTypeAria")}
           >
-            {t("heroFindBtn")} →
-          </button>
-          <button
-            type="button"
-            onClick={onBrowseJobs}
-            className="rounded-full border border-white/60 bg-white/15 px-6 py-3 text-base font-semibold text-white"
+            {(
+              [
+                { value: "guardian" as const, label: t("kindGuardian") },
+                { value: "tutor" as const, label: t("kindTutor") },
+              ]
+            ).map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                aria-pressed={heroKind === o.value}
+                onClick={() => setHeroKind(o.value)}
+                className={`rounded-lg px-4 py-2.5 text-sm font-bold sm:px-6 sm:text-base ${
+                  heroKind === o.value
+                    ? "bg-[#1a9bf0] text-white shadow-[0_2px_8px_rgba(26,155,240,0.4)]"
+                    : "text-[#5b7186]"
+                }`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Pill search bar — subject dropdown | area input | Search. */}
+          <form
+            className="mx-auto mt-5 flex max-w-2xl flex-col gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_36px_rgba(30,140,200,0.16)] ring-1 ring-[#d7e9f5] sm:flex-row sm:items-center sm:gap-0 sm:rounded-full"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onHeroSearch(heroKind, heroSubject, heroArea);
+            }}
           >
-            {t("heroJobsBtn")}
-          </button>
-        </div>
-        <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/25 pt-4 text-sm font-semibold">
-          <span><IconBoard className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("trustStripPosts", { n: num(totalPosts) })}</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[#157aad] shadow-md">
-            <IconShieldCheck className="h-4 w-4" /> {t("trustStripVerified")}
-          </span>
-          <span><IconPin className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("trustStripArea")}</span>
+            <label className="flex min-w-0 items-center gap-2 px-3 sm:w-52 sm:shrink-0">
+              <IconBoard className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+              <span className="sr-only">{t("fSubject")}</span>
+              <select
+                aria-label={t("fSubject")}
+                value={heroSubject}
+                onChange={(e) => setHeroSubject(e.target.value)}
+                className="w-full min-w-0 appearance-none truncate bg-transparent py-2 text-sm font-semibold text-[#33475c] outline-none sm:text-base"
+              >
+                <option value="">{t("heroSubjectPh")}</option>
+                {SUBJECTS.map((s) => (
+                  <option key={s} value={s}>
+                    {subjectLabel(s, lang)}
+                  </option>
+                ))}
+              </select>
+              <IconChevronDown className="h-4 w-4 shrink-0 text-[#8aa3b8]" />
+            </label>
+            <span aria-hidden="true" className="hidden h-8 w-px bg-[#e2edf5] sm:block" />
+            <label className="flex min-w-0 flex-1 items-center gap-2 px-3">
+              <IconPin className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+              <span className="sr-only">{t("fArea")}</span>
+              <input
+                type="text"
+                value={heroArea}
+                onChange={(e) => setHeroArea(e.target.value)}
+                placeholder={t("heroAreaPh")}
+                aria-label={t("fArea")}
+                className="w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[#33475c] outline-none placeholder:text-[#7d94a9] sm:text-base"
+              />
+            </label>
+            <button
+              type="submit"
+              className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#1a9bf0] px-7 py-3 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,155,240,0.4)]"
+            >
+              <IconSearch className="h-5 w-5" /> {t("heroSearchBtn")}
+            </button>
+          </form>
+
+          {/* Quick actions + trust strip, restyled for the light hero. */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={onFindTutor}
+              className="rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white shadow-[0_6px_18px_rgba(30,140,200,0.35)]"
+            >
+              {t("heroFindBtn")} →
+            </button>
+            <button
+              type="button"
+              onClick={onBrowseJobs}
+              className="rounded-full border border-[#bcd9ee] bg-white px-6 py-3 text-base font-semibold text-[var(--accent-strong)]"
+            >
+              {t("heroJobsBtn")}
+            </button>
+          </div>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-semibold text-[#41607c]">
+            <span><IconBoard className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--accent)]" /> {t("trustStripPosts", { n: num(totalPosts) })}</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[var(--accent-strong)] shadow-[0_2px_8px_rgba(30,140,200,0.14)] ring-1 ring-[#d7e9f5]">
+              <IconShieldCheck className="h-4 w-4" /> {t("trustStripVerified")}
+            </span>
+            <span><IconPin className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--accent)]" /> {t("trustStripArea")}</span>
+          </div>
         </div>
       </section>
 
@@ -6090,11 +6253,10 @@ export function App() {
 
   const navItems: { key: string; label: string; icon: ReactNode; onClick: () => void; active: boolean }[] = [
     { key: "home", label: t("navHome"), icon: <IconHome className="h-4 w-4" />, onClick: () => goView("home"), active: view === "home" },
-    { key: "board", label: t("navBoard"), icon: <IconBoard className="h-4 w-4" />, onClick: () => goBoard("all"), active: view === "board" && filters.kind === "all" && !uniFilter },
-    { key: "find", label: t("navFindTutor"), icon: <IconGradCap className="h-4 w-4" />, onClick: () => goPost("guardian"), active: view === "post" && postKind === "guardian" },
-    { key: "jobs", label: t("navJobs"), icon: <IconBookmark className="h-4 w-4" />, onClick: () => goBoard("guardian"), active: view === "board" && filters.kind === "guardian" },
+    { key: "post", label: t("navPost"), icon: <IconBoard className="h-4 w-4" />, onClick: () => goBoard("all"), active: view === "board" && filters.kind === "all" && !uniFilter },
+    { key: "postdin", label: t("navPostDin"), icon: <IconPen className="h-4 w-4" />, onClick: () => goView("post"), active: view === "post" },
     { key: "about", label: t("navAbout"), icon: <IconUser className="h-4 w-4" />, onClick: () => goView("about"), active: view === "about" },
-    { key: "trust", label: t("navTrust"), icon: <IconShieldCheck className="h-4 w-4" />, onClick: () => goView("trust"), active: view === "trust" },
+    { key: "login", label: tutor ? tutor.name : t("navLogin"), icon: <IconShieldCheck className="h-4 w-4" />, onClick: goLogin, active: view === "login" || view === "dashboard" },
   ];
 
   const currentArea = areaSlug ? areaBySlug(areaSlug) : null;
@@ -6207,76 +6369,66 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] pb-24 text-[var(--text)]">
-      <SafeAreaTopScrim backgroundColor="var(--header-bg)" />
+      <SafeAreaTopScrim backgroundColor="#ffffff" />
 
-      {/* Header — blue bar at the top; once scrolled it morphs into a
-          floating frosted rounded pill. Logo left, nav centre, buttons
-          right; on small screens the nav collapses into a hamburger menu. */}
+      {/* Header — clean white bar in the reference screenshot's style:
+          Baraka logo + name left, five-item menu centre (হোম, পোস্ট,
+          পোস্ট দিন, About, লগইন), language pill + outline icons + Login
+          + blue "+ পোস্ট দিন FREE" button right. On small screens the
+          menu collapses into a hamburger dropdown. */}
       <header
-        className={`sticky z-40 pt-safe transition-all duration-300 ${
-          scrolled
-            ? "top-3 mx-3 rounded-3xl border border-white/25 bg-[var(--header-bg)]/80 px-4 pb-3 shadow-[0_10px_30px_rgba(30,140,200,0.35)] backdrop-blur-xl sm:mx-4"
-            : "top-0 border-b border-[var(--teal-bright)] bg-[var(--header-bg)] px-4 pb-3"
+        className={`sticky top-0 z-40 border-b bg-white/95 pt-safe backdrop-blur transition-shadow duration-300 ${
+          scrolled ? "border-[#d7e9f5] shadow-[0_6px_24px_rgba(30,140,200,0.12)]" : "border-[var(--border)]"
         }`}
       >
-        <div className="mx-auto max-w-6xl pt-3">
+        <div className="mx-auto max-w-6xl px-4 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => goView("home")}
-              className="flex min-w-0 items-center gap-3 text-left"
+              className="flex min-w-0 items-center gap-2.5 text-left"
               aria-label={t("appName")}
             >
               <img
                 src={barakaLogo}
                 alt=""
-                className="h-12 w-12 shrink-0 rounded-2xl bg-white object-contain p-1 shadow-[0_4px_14px_rgba(0,0,0,0.3)] ring-2 ring-[var(--teal-bright)] sm:h-14 sm:w-14"
+                className="h-11 w-11 shrink-0 rounded-xl object-contain sm:h-12 sm:w-12"
               />
               <span className="min-w-0">
-                <span className="block truncate text-lg font-bold leading-tight text-white sm:text-2xl">{t("appName")}</span>
-                <span className="block text-xs font-medium tracking-wide text-white/70">{t("appSub")}</span>
+                <span className="block truncate text-lg font-extrabold leading-tight text-[#0b2a44] sm:text-[22px]">
+                  {lang === "en" ? (
+                    <>Baraka <span className="text-[var(--accent)]">Tutors</span></>
+                  ) : (
+                    t("appName")
+                  )}
+                </span>
+                <span className="block text-[11px] font-medium tracking-wide text-[var(--dim)] sm:text-xs">{t("appSub")}</span>
               </span>
             </button>
 
-            {/* Centre nav — desktop */}
-            <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex" aria-label={t("mainMenu")}>
+            {/* Centre nav — desktop. Exactly five items, in order:
+                হোম, পোস্ট, পোস্ট দিন, About, লগইন. */}
+            <nav className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex" aria-label={t("mainMenu")}>
               {navItems.map((n) => (
                 <button
                   key={n.key}
                   type="button"
                   aria-current={n.active ? "page" : undefined}
                   onClick={n.onClick}
-                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold ${
-                    n.active ? "bg-white text-[var(--header-bg)]" : "bg-white/15 text-white"
+                  className={`whitespace-nowrap rounded-full px-3 py-2 text-[15px] font-semibold ${
+                    n.active ? "text-[var(--accent-strong)] underline decoration-2 underline-offset-8" : "text-[#33475c]"
                   }`}
                 >
-                  {n.icon} {n.label}
+                  {n.label}
                 </button>
               ))}
             </nav>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={goSignup}
-                className="hidden rounded-full bg-white px-4 py-2 text-sm font-bold text-[#157aad] sm:inline-flex"
-              >
-                {t("becomeTutorBtn")}
-              </button>
-              <button
-                type="button"
-                onClick={goLogin}
-                className="hidden items-center gap-1.5 rounded-full border border-white/60 px-4 py-2 text-sm font-semibold text-white sm:inline-flex"
-              >
-                <IconUser className="h-4 w-4 shrink-0" />
-                {tutor ? (
-                  <span className="max-w-32 truncate">{tutor.name}</span>
-                ) : (
-                  t("headerLoginBtn")
-                )}
-              </button>
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {/* Compact language pill — বাংলা default, English switches
+                  the whole site. */}
               <div
-                className="flex overflow-hidden rounded-full border border-white/40"
+                className="flex overflow-hidden rounded-full border border-[#cfe3f2] bg-[#f2f8fc]"
                 role="group"
                 aria-label={t("languageLabel")}
               >
@@ -6284,8 +6436,8 @@ export function App() {
                   type="button"
                   aria-pressed={lang === "bn"}
                   onClick={() => setLang("bn")}
-                  className={`px-2.5 py-1.5 text-sm font-semibold ${
-                    lang === "bn" ? "bg-white text-[var(--header-bg)]" : "text-white"
+                  className={`px-2 py-1 text-xs font-bold sm:px-2.5 sm:text-sm ${
+                    lang === "bn" ? "bg-[var(--accent)] text-white" : "text-[#41607c]"
                   }`}
                 >
                   বাংলা
@@ -6294,26 +6446,62 @@ export function App() {
                   type="button"
                   aria-pressed={lang === "en"}
                   onClick={() => setLang("en")}
-                  className={`px-2.5 py-1.5 text-sm font-semibold ${
-                    lang === "en" ? "bg-white text-[var(--header-bg)]" : "text-white"
+                  className={`px-2 py-1 text-xs font-bold sm:px-2.5 sm:text-sm ${
+                    lang === "en" ? "bg-[var(--accent)] text-white" : "text-[#41607c]"
                   }`}
                 >
-                  English
+                  EN
                 </button>
               </div>
+              {/* Outline icon shortcuts (desktop): chat + saved posts. */}
+              <button
+                type="button"
+                aria-label={t("chatTitle")}
+                onClick={() => document.getElementById("chat-toggle-btn")?.click()}
+                className="hidden h-10 w-10 items-center justify-center rounded-full text-[#33475c] transition-colors hover:bg-[#f2f8fc] sm:flex"
+              >
+                <IconChat className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                aria-label={t("navFavorites")}
+                onClick={() => goView("favorites")}
+                className="hidden h-10 w-10 items-center justify-center rounded-full text-[#33475c] transition-colors hover:bg-[#f2f8fc] sm:flex"
+              >
+                <IconBell className="h-5 w-5" />
+              </button>
+              {/* Login — text button (the লগইন menu item covers mobile). */}
+              <button
+                type="button"
+                onClick={goLogin}
+                className="hidden px-2 py-2 text-[15px] font-bold text-[#0b2a44] lg:block"
+              >
+                {tutor ? tutor.name : t("navLogin")}
+              </button>
+              {/* Primary action — blue pill with a small FREE badge. */}
+              <button
+                type="button"
+                onClick={() => goView("post")}
+                className="relative hidden items-center rounded-full bg-[#1a9bf0] py-2.5 pl-4 pr-5 text-[15px] font-bold text-white shadow-[0_4px_14px_rgba(26,155,240,0.35)] md:flex"
+              >
+                {t("headerPostBtn")}
+                <span className="absolute -top-2 right-1 rounded-full bg-[#ffb020] px-1.5 py-px text-[10px] font-extrabold uppercase tracking-wide text-[#4a2f00] shadow">
+                  {t("heroFreeBadge")}
+                </span>
+              </button>
               <button
                 type="button"
                 aria-label={t("menuAria")}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white lg:hidden"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[#33475c] hover:bg-[#f2f8fc] lg:hidden"
               >
                 {menuOpen ? <IconX className="h-5 w-5" /> : <IconSliders className="h-5 w-5" />}
               </button>
             </div>
           </div>
           {menuOpen ? (
-            <nav className="mt-3 flex flex-col gap-1 rounded-2xl bg-white/10 p-2 lg:hidden" aria-label={t("mainMenu")}>
+            <nav className="mt-2 flex flex-col gap-1 rounded-2xl border border-[#e2edf5] bg-white p-2 shadow-[0_10px_30px_rgba(30,140,200,0.12)] lg:hidden" aria-label={t("mainMenu")}>
               {navItems.map((n) => (
                 <button
                   key={n.key}
@@ -6321,32 +6509,17 @@ export function App() {
                   aria-current={n.active ? "page" : undefined}
                   onClick={n.onClick}
                   className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${
-                    n.active ? "bg-white text-[var(--header-bg)]" : "text-white"
+                    n.active ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]" : "text-[#33475c]"
                   }`}
                 >
                   {n.icon} {n.label}
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={goSignup}
-                className="mt-1 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-left text-sm font-bold text-[#157aad]"
-              >
-                <IconGradCap className="h-4 w-4" /> {t("becomeTutorBtn")}
-              </button>
-              <button
-                type="button"
-                onClick={goLogin}
-                className="flex items-center gap-2 rounded-xl border border-white/60 px-3 py-2.5 text-left text-sm font-semibold text-white"
-              >
-                <IconUser className="h-4 w-4" />{" "}
-                {tutor ? <span className="truncate">{tutor.name}</span> : t("headerLoginBtn")}
-              </button>
               {tutor ? (
                 <button
                   type="button"
                   onClick={() => goView("dashboard")}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-white"
+                  className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#33475c]"
                 >
                   <IconBoard className="h-4 w-4" /> {t("navDashboard")}
                 </button>
@@ -6354,9 +6527,19 @@ export function App() {
               <button
                 type="button"
                 onClick={() => goView("favorites")}
-                className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-white"
+                className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#33475c]"
               >
                 <IconHeart className="h-4 w-4" /> {t("navFavorites")}
+              </button>
+              <button
+                type="button"
+                onClick={() => goView("post")}
+                className="relative mt-1 flex items-center justify-center gap-2 rounded-full bg-[#1a9bf0] px-4 py-3 text-sm font-bold text-white"
+              >
+                {t("headerPostBtn")}
+                <span className="rounded-full bg-[#ffb020] px-1.5 py-px text-[10px] font-extrabold uppercase tracking-wide text-[#4a2f00]">
+                  {t("heroFreeBadge")}
+                </span>
               </button>
             </nav>
           ) : null}
@@ -6376,6 +6559,13 @@ export function App() {
             }}
             onOpenArea={goArea}
             onOpenFees={goFees}
+            onHeroSearch={(kind, subject, areaQuery) => {
+              setFilters({ ...EMPTY_FILTERS, kind, subject, query: areaQuery.trim() });
+              setUniFilter(null);
+              setMenuOpen(false);
+              setView("board");
+              pushPath(kind === "guardian" ? "/jobs" : "/board");
+            }}
           />
         ) : null}
         {view === "board" ? (
@@ -6458,8 +6648,8 @@ export function App() {
           {(
             [
               { v: "home" as View, label: t("navHome"), icon: <IconHome className="h-5 w-5" /> },
-              { v: "board" as View, label: t("navBoard"), icon: <IconBoard className="h-5 w-5" /> },
-              { v: "post" as View, label: t("navPost"), icon: <IconPlusCircle className="h-5 w-5" /> },
+              { v: "board" as View, label: t("navPost"), icon: <IconBoard className="h-5 w-5" /> },
+              { v: "post" as View, label: t("navPostDin"), icon: <IconPlusCircle className="h-5 w-5" /> },
               { v: "favorites" as View, label: t("navFavorites"), icon: <IconHeart className="h-5 w-5" /> },
             ]
           ).map((n) => (
