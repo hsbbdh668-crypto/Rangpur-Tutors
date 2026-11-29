@@ -121,3 +121,15 @@ export function actionFields<T = unknown>(): Record<string, unknown> {
   void (undefined as unknown as T);
   return fieldProxy("");
 }
+
+
+export async function fileToBase64(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  let binary = '';
+  const bytes = new Uint8Array(buf);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
