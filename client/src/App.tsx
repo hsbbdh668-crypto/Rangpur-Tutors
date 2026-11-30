@@ -3898,16 +3898,55 @@ function AdminPoster({ passcode }: { passcode: string }) {
 
 /* ---------------- admin ---------------- */
 
-function StatBox({ label, value, alert }: { label: string; value: number; alert?: boolean }) {
+/* One overview tile on the admin dashboard. Attention tiles (alert)
+   carry a red icon disc and a red-tinted border while their count is
+   above zero, and the ones that map to a section are buttons that jump
+   straight to it. */
+function StatBox({
+  label,
+  value,
+  alert,
+  icon,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  alert?: boolean;
+  icon?: ReactNode;
+  onClick?: () => void;
+}) {
   const { lang } = useLang();
-  return (
-    <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-center">
-      <p className={`text-2xl font-bold ${alert && value > 0 ? "text-[var(--danger)]" : "text-[var(--accent-strong)]"}`}>
+  const hot = Boolean(alert && value > 0);
+  const inner = (
+    <>
+      {icon ? (
+        <span
+          className={`mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-full ${
+            hot
+              ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+              : "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+          }`}
+        >
+          {icon}
+        </span>
+      ) : null}
+      <p className={`text-2xl font-bold leading-tight ${hot ? "text-[var(--danger)]" : "text-[var(--accent-strong)]"}`}>
         {fmtNum(value, lang)}
       </p>
       <p className="mt-0.5 text-xs text-[var(--dim)]">{label}</p>
-    </div>
+    </>
   );
+  const cls = `rounded-[var(--radius)] border bg-[var(--surface)] px-3 py-3 text-center ${
+    hot ? "border-[rgba(185,28,28,0.4)]" : "border-[var(--border)]"
+  }`;
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} aria-label={label} className={`${cls} w-full`}>
+        {inner}
+      </button>
+    );
+  }
+  return <div className={cls}>{inner}</div>;
 }
 
 /* ---------------- chatbot training (admin) ---------------- */
@@ -4363,7 +4402,7 @@ function AdminPanel() {
 
   if (!authed) {
     return (
-      <div className="mx-auto max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-6">
+      <div className="anim-rise mx-auto max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-6">
         <h2 className="text-xl font-bold text-[var(--text)]"><IconLock className="mr-2 inline h-5 w-5 align-[-3px]" /> {t("adminLoginTitle")}</h2>
         <p className="mt-2 text-sm text-[var(--dim)]">{t("adminLoginBody")}</p>
         <form
@@ -4400,47 +4439,97 @@ function AdminPanel() {
   }
 
   const stats: AdminStats | undefined = statsQuery.data;
+  const logout = () => {
+    sessionStorage.removeItem("rt-admin");
+    setPasscode("");
+  };
+  /* Everything waiting on the admin right now. The attention strip
+     under the stats and the section-menu badges both read from the
+     same counts, so the panel tells one consistent story. */
+  const attention: { key: string; label: string; count: number; go: () => void }[] = [];
+  if (stats && stats.pending > 0) {
+    attention.push({
+      key: "pending",
+      label: t("statPending"),
+      count: stats.pending,
+      go: () => {
+        setStatusFilter("pending");
+        setSection("posts");
+      },
+    });
+  }
+  if (stats && stats.newApplications > 0) {
+    attention.push({
+      key: "apps",
+      label: t("statNewApps"),
+      count: stats.newApplications,
+      go: () => setSection("applications"),
+    });
+  }
+  if (stats && stats.openReports > 0) {
+    attention.push({
+      key: "reports",
+      label: t("statOpenReports"),
+      count: stats.openReports,
+      go: () => setSection("reports"),
+    });
+  }
+  if (chatsNeedingAdmin > 0) {
+    attention.push({
+      key: "chats",
+      label: t("statChatsNeedAdmin"),
+      count: chatsNeedingAdmin,
+      go: () => setSection("chats"),
+    });
+  }
   const sectionTabs = [
-    {
-      v: "posts" as const,
-      icon: <IconBoard className="mr-1 inline h-4 w-4 align-[-2px]" />,
-      label: t("tabPosts") + (stats?.pending ? t("tabPostsPendingSuffix", { n: num(stats.pending) }) : ""),
-    },
-    {
-      v: "applications" as const,
-      icon: <IconMail className="mr-1 inline h-4 w-4 align-[-2px]" />,
-      label: t("tabApplications") + (stats?.newApplications ? t("tabAppsNewSuffix", { n: num(stats.newApplications) }) : ""),
-    },
-    {
-      v: "tutors" as const,
-      icon: <IconUser className="mr-1 inline h-4 w-4 align-[-2px]" />,
-      label: t("adminTutorsTab"),
-    },
-    {
-      v: "reports" as const,
-      icon: <IconAlert className="mr-1 inline h-4 w-4 align-[-2px]" />,
-      label: t("tabReports") + (stats?.openReports ? t("tabReportsSuffix", { n: num(stats.openReports) }) : ""),
-    },
-    {
-      v: "chats" as const,
-      icon: <IconChat className="mr-1 inline h-4 w-4 align-[-2px]" />,
-      label: t("tabChats") + (chatsNeedingAdmin ? t("tabChatsSuffix", { n: num(chatsNeedingAdmin) }) : ""),
-    },
-    { v: "training" as const, icon: <IconBot className="mr-1 inline h-4 w-4 align-[-2px]" />, label: t("tabTraining") },
-    { v: "settings" as const, icon: <IconSettings className="mr-1 inline h-4 w-4 align-[-2px]" />, label: t("tabSettings") },
-    { v: "poster" as const, icon: <IconMegaphone className="mr-1 inline h-4 w-4 align-[-2px]" />, label: t("tabPoster") },
+    { v: "posts" as const, icon: <IconBoard className="h-4 w-4" />, label: t("tabPosts"), badge: stats?.pending ?? 0 },
+    { v: "applications" as const, icon: <IconMail className="h-4 w-4" />, label: t("tabApplications"), badge: stats?.newApplications ?? 0 },
+    { v: "tutors" as const, icon: <IconUser className="h-4 w-4" />, label: t("adminTutorsTab"), badge: 0 },
+    { v: "reports" as const, icon: <IconAlert className="h-4 w-4" />, label: t("tabReports"), badge: stats?.openReports ?? 0 },
+    { v: "chats" as const, icon: <IconChat className="h-4 w-4" />, label: t("tabChats"), badge: chatsNeedingAdmin },
+    { v: "training" as const, icon: <IconBot className="h-4 w-4" />, label: t("tabTraining"), badge: 0 },
+    { v: "settings" as const, icon: <IconSettings className="h-4 w-4" />, label: t("tabSettings"), badge: 0 },
+    { v: "poster" as const, icon: <IconMegaphone className="h-4 w-4" />, label: t("tabPoster"), badge: 0 },
   ];
 
+  /* A stored passcode that no longer verifies (changed elsewhere, or
+     an expired session) used to leave the panel silently empty. Say
+     so plainly and offer the way back to the login form. */
+  if (statsQuery.isError) {
+    return (
+      <div className="anim-rise">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold text-[var(--text)]"><IconWrench className="mr-2 inline h-5 w-5 align-[-3px]" /> {t("adminPanelTitle")}</h2>
+          <button
+            type="button"
+            onClick={logout}
+            className="rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)]"
+          >
+            {t("logoutBtn")}
+          </button>
+        </div>
+        <div className="rounded-[var(--radius)] border border-[rgba(185,28,28,0.4)] bg-[var(--surface)] p-5 text-center">
+          <p className="text-sm font-medium text-[var(--danger)]">{t("adminSessionExpired")}</p>
+          <button
+            type="button"
+            onClick={logout}
+            className="mt-3 rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-white"
+          >
+            {t("adminReloginBtn")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div>
+    <div className="anim-rise">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold text-[var(--text)]"><IconWrench className="mr-2 inline h-5 w-5 align-[-3px]" /> {t("adminPanelTitle")}</h2>
         <button
           type="button"
-          onClick={() => {
-            sessionStorage.removeItem("rt-admin");
-            setPasscode("");
-          }}
+          onClick={logout}
           className="rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)]"
         >
           {t("logoutBtn")}
@@ -4448,33 +4537,100 @@ function AdminPanel() {
       </div>
 
       {stats ? (
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <StatBox label={t("statPending")} value={stats.pending} alert />
-          <StatBox label={t("statPublished")} value={stats.approved} />
-          <StatBox label={t("statGuardian")} value={stats.guardianPosts} />
-          <StatBox label={t("statTutor")} value={stats.tutorPosts} />
-          <StatBox label={t("statTotalApps")} value={stats.applications} />
-          <StatBox label={t("statNewApps")} value={stats.newApplications} alert />
-          <StatBox label={t("statOpenReports")} value={stats.openReports} alert />
-          <StatBox label={t("statRejectedClosed")} value={stats.rejected + stats.closed} />
-        </div>
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <StatBox
+              label={t("statPending")}
+              value={stats.pending}
+              alert
+              icon={<IconClock className="h-4 w-4" />}
+              onClick={() => {
+                setStatusFilter("pending");
+                setSection("posts");
+              }}
+            />
+            <StatBox label={t("statPublished")} value={stats.approved} icon={<IconCheckCircle className="h-4 w-4" />} />
+            <StatBox label={t("statGuardian")} value={stats.guardianPosts} icon={<IconHome className="h-4 w-4" />} />
+            <StatBox label={t("statTutor")} value={stats.tutorPosts} icon={<IconGradCap className="h-4 w-4" />} />
+            <StatBox label={t("statTotalApps")} value={stats.applications} icon={<IconMail className="h-4 w-4" />} />
+            <StatBox
+              label={t("statNewApps")}
+              value={stats.newApplications}
+              alert
+              icon={<IconBell className="h-4 w-4" />}
+              onClick={() => setSection("applications")}
+            />
+            <StatBox
+              label={t("statOpenReports")}
+              value={stats.openReports}
+              alert
+              icon={<IconAlert className="h-4 w-4" />}
+              onClick={() => setSection("reports")}
+            />
+            <StatBox label={t("statRejectedClosed")} value={stats.rejected + stats.closed} icon={<IconX className="h-4 w-4" />} />
+          </div>
+          {attention.length > 0 ? (
+            <div className="mb-4 rounded-[var(--radius)] border border-[rgba(185,28,28,0.4)] bg-[var(--surface)] p-4">
+              <p className="text-sm font-bold text-[var(--text)]">
+                <IconBell className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--danger)]" /> {t("adminAttentionTitle")}
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {attention.map((a) => (
+                  <button
+                    key={a.key}
+                    type="button"
+                    onClick={a.go}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--danger-soft)] px-3 py-1.5 text-sm font-semibold text-[var(--danger)]"
+                  >
+                    {a.label}
+                    <span className="rounded-full bg-[var(--danger)] px-1.5 py-0.5 text-xs font-bold leading-none text-white">
+                      {num(a.count)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="mb-4 flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm font-medium text-[var(--dim)]">
+              <IconCheckCircle className="h-4 w-4 shrink-0 text-[var(--accent-strong)]" /> {t("adminAllClear")}
+            </p>
+          )}
+        </>
       ) : (
         <p className="mb-4 text-sm text-[var(--dim)]">{t("statsLoading")}</p>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t("adminSectionsAria")}>
-        {sectionTabs.map((t) => (
+      {/* Section menu — same pattern as the tutor dashboard menu: a
+          stacked list on phones (labels never get squeezed), a
+          four-wide grid on wider screens. Waiting-work counts ride as
+          badges beside the label, not as text inside it. */}
+      <div
+        className="mb-4 flex flex-col gap-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-1.5 sm:grid sm:grid-cols-4"
+        role="tablist"
+        aria-label={t("adminSectionsAria")}
+      >
+        {sectionTabs.map((tab) => (
           <button
-            key={t.v}
+            key={tab.v}
             type="button"
             role="tab"
-            aria-selected={section === t.v}
-            onClick={() => setSection(t.v)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${
-              section === t.v ? "bg-[var(--accent)] text-white" : "bg-[var(--surface-2)] text-[var(--dim)]"
+            aria-selected={section === tab.v}
+            onClick={() => setSection(tab.v)}
+            className={`inline-flex min-w-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold sm:justify-center ${
+              section === tab.v ? "bg-[var(--accent)] text-white" : "text-[var(--dim)]"
             }`}
           >
-            {t.icon} {t.label}
+            <span className="shrink-0">{tab.icon}</span>
+            <span className="min-w-0 flex-1 text-left sm:flex-none sm:text-center">{tab.label}</span>
+            {tab.badge > 0 ? (
+              <span
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
+                  section === tab.v ? "bg-white/25 text-white" : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                }`}
+              >
+                {num(tab.badge)}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -4483,6 +4639,12 @@ function AdminPanel() {
 
       {section === "posts" ? (
         <div>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold text-[var(--text)]">{t("tabPosts")}</h3>
+            {postsQuery.data ? (
+              <span className="text-sm text-[var(--dim)]">{t("adminPostsCount", { n: num(postsQuery.data.posts.length) })}</span>
+            ) : null}
+          </div>
           <div className="mb-3 flex flex-wrap gap-2">
             <select
               aria-label={t("filterStatusAria")}
@@ -4658,7 +4820,14 @@ function AdminPanel() {
       ) : null}
 
       {section === "applications" ? (
-        <div className="grid grid-cols-1 gap-3">
+        <div>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold text-[var(--text)]">{t("tabApplications")}</h3>
+            {appsQuery.data ? (
+              <span className="text-sm text-[var(--dim)]">{t("adminAppsCount", { n: num(appsQuery.data.applications.length) })}</span>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-1 gap-3">
           {appsQuery.isPending ? (
             <p className="py-8 text-center text-[var(--dim)]">{t("loadingShort")}</p>
           ) : (appsQuery.data?.applications ?? []).length === 0 ? (
@@ -4725,11 +4894,19 @@ function AdminPanel() {
               </article>
             ))
           )}
+          </div>
         </div>
       ) : null}
 
       {section === "reports" ? (
-        <div className="grid grid-cols-1 gap-3">
+        <div>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold text-[var(--text)]">{t("tabReports")}</h3>
+            {reportsQuery.data ? (
+              <span className="text-sm text-[var(--dim)]">{t("adminReportsCount", { n: num(reportsQuery.data.reports.length) })}</span>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-1 gap-3">
           {reportsQuery.isPending ? (
             <p className="py-8 text-center text-[var(--dim)]">{t("loadingShort")}</p>
           ) : (reportsQuery.data?.reports ?? []).length === 0 ? (
@@ -4788,16 +4965,24 @@ function AdminPanel() {
               </article>
             ))
           )}
+          </div>
         </div>
       ) : null}
 
-      {section === "tutors" ? <AdminTutors passcode={passcode} /> : null}
+      {section === "tutors" ? (
+        <div>
+          <h3 className="mb-3 text-lg font-bold text-[var(--text)]">{t("adminTutorsTab")}</h3>
+          <AdminTutors passcode={passcode} />
+        </div>
+      ) : null}
       {section === "chats" ? <AdminChats passcode={passcode} /> : null}
       {section === "training" ? <AdminTraining passcode={passcode} /> : null}
       {section === "poster" ? <AdminPoster passcode={passcode} /> : null}
 
       {section === "settings" ? (
-        <AdminSettings
+        <div>
+          <h3 className="mb-3 text-lg font-bold text-[var(--text)]">{t("tabSettings")}</h3>
+          <AdminSettings
           passcode={passcode}
           notice={configQuery.data?.notice ?? ""}
           autoApprove={configQuery.data?.autoApprove ?? false}
@@ -4808,7 +4993,8 @@ function AdminPanel() {
             sessionStorage.setItem("rt-admin", np);
             setPasscode(np);
           }}
-        />
+          />
+        </div>
       ) : null}
     </div>
   );

@@ -481,13 +481,24 @@ const S = {
   statRejectedClosed: { bn: "বাতিল / বন্ধ পোস্ট", en: "Rejected / closed posts" },
   statsLoading: { bn: "পরিসংখ্যান লোড হচ্ছে…", en: "Loading statistics…" },
   tabPosts: { bn: "পোস্টসমূহ", en: "Posts" },
-  tabPostsPendingSuffix: { bn: " ({n} অপেক্ষমাণ)", en: " ({n} pending)" },
   tabApplications: { bn: "আবেদন", en: "Applications" },
-  tabAppsNewSuffix: { bn: " ({n} নতুন)", en: " ({n} new)" },
   tabReports: { bn: "রিপোর্ট", en: "Reports" },
-  tabReportsSuffix: { bn: " ({n})", en: " ({n})" },
   tabSettings: { bn: "সেটিংস", en: "Settings" },
   adminSectionsAria: { bn: "অ্যাডমিন বিভাগ", en: "Admin sections" },
+  adminAttentionTitle: { bn: "মনোযোগ দরকার", en: "Needs your attention" },
+  adminAllClear: {
+    bn: "সব ঠিকঠাক আছে — কোনো পোস্ট, আবেদন, রিপোর্ট বা চ্যাট অপেক্ষমাণ নেই।",
+    en: "All clear — no posts, applications, reports or chats are waiting.",
+  },
+  statChatsNeedAdmin: { bn: "অ্যাডমিনের জন্য চ্যাট", en: "Chats needing admin" },
+  adminPostsCount: { bn: "{n}টি পোস্ট", en: "{n} posts" },
+  adminAppsCount: { bn: "{n}টি আবেদন", en: "{n} applications" },
+  adminReportsCount: { bn: "{n}টি রিপোর্ট", en: "{n} reports" },
+  adminSessionExpired: {
+    bn: "সেশনটি আর কাজ করছে না — আবার লগইন করে চেষ্টা করুন।",
+    en: "This session is no longer working — please log in again.",
+  },
+  adminReloginBtn: { bn: "আবার লগইন করুন", en: "Log in again" },
 
   /* Facebook group posting (/poster) */
   tabPoster: { bn: "গ্রুপ পোস্টিং", en: "Group Posting" },
@@ -711,7 +722,6 @@ const S = {
 
   /* admin chat inbox */
   tabChats: { bn: "চ্যাট", en: "Chats" },
-  tabChatsSuffix: { bn: " ({n}টি অ্যাডমিনের জন্য)", en: " ({n} need admin)" },
   noChatsTitle: { bn: "কোনো চ্যাট নেই", en: "No chats yet" },
   noChatsBody: {
     bn: "ভিজিটররা সাইটের চ্যাট বাটন থেকে বার্তা পাঠালেই তা এখানে দেখা যাবে।",
