@@ -3132,9 +3132,11 @@ function TutorDashboard({
 }
 
 /* ---------------- admin commission editor ----------------
-   Shown on accepted applications in the admin inbox. Commission is
-   tracking only — no rate is set anywhere, so the amount starts empty
-   and the admin fills it in, then marks it paid or waived. */
+   Shown on each commission record in the admin panel's separate
+   Commissions section (no longer inside the application card — the
+   application only carries the commission status chip). Commission
+   is tracking only — no rate is set anywhere, so the amount starts
+   empty and the admin fills it in, then marks it paid or waived. */
 
 function CommissionEditor({
   application,
@@ -4414,12 +4416,14 @@ function AdminPanel() {
   const [passcode, setPasscode] = useState(() => sessionStorage.getItem("rt-admin") ?? "");
   const [entered, setEntered] = useState("");
   const [loginError, setLoginError] = useState("");
-  const [section, setSection] = useState<"posts" | "applications" | "tutors" | "reports" | "chats" | "training" | "settings" | "poster">("posts");
+  const [section, setSection] = useState<"posts" | "applications" | "commissions" | "tutors" | "reports" | "chats" | "training" | "settings" | "poster">("posts");
   const [statusFilter, setStatusFilter] = useState<"" | Post["status"]>("pending");
   const [kindFilter, setKindFilter] = useState<"" | "guardian" | "tutor">("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteAppId, setConfirmDeleteAppId] = useState<number | null>(null);
   const [appStatusFilter, setAppStatusFilter] = useState<"" | AdminApplication["status"]>("");
+  const [commissionFilter, setCommissionFilter] = useState<"" | CommissionStatus>("");
+  const [commissionSearch, setCommissionSearch] = useState("");
   const [confirmApproveAll, setConfirmApproveAll] = useState(false);
   const [approveAllNote, setApproveAllNote] = useState("");
   const [postSearch, setPostSearch] = useState("");
@@ -4460,16 +4464,30 @@ function AdminPanel() {
       }),
     enabled: authed && section === "posts",
   });
+  /* Applications feed two sections: the applications inbox itself and
+     the separate commissions section (every accepted application's
+     commission record lives there now, not inside the application). */
   const appsQuery = useQuery({
     queryKey: ["adminApplications", passcode],
     queryFn: () => api.adminListApplications({ passcode }),
-    enabled: authed && section === "applications",
+    enabled: authed && (section === "applications" || section === "commissions"),
   });
   const reportsQuery = useQuery({
     queryKey: ["adminReports", passcode],
     queryFn: () => api.adminListReports({ passcode }),
     enabled: authed && section === "reports",
   });
+  /* Same applications query, always on (same query key, so React
+     Query shares the one fetch): it feeds the commissions tab badge —
+     how many commissions are still due — from any section. */
+  const appsBadgeQuery = useQuery({
+    queryKey: ["adminApplications", passcode],
+    queryFn: () => api.adminListApplications({ passcode }),
+    enabled: authed,
+  });
+  const commissionsDueBadge = (appsBadgeQuery.data?.applications ?? []).filter(
+    (a) => a.status === "accepted" && a.commissionStatus === "pending",
+  ).length;
   const configQuery = useQuery({ queryKey: ["config"], queryFn: () => api.getConfig({}) });
   const chatsBadgeQuery = useQuery({
     queryKey: ["adminChats", passcode],
@@ -4681,10 +4699,7 @@ function AdminPanel() {
       key: "commission",
       label: t("statCommissionDue"),
       count: stats.commissionDue,
-      go: () => {
-        setAppStatusFilter("accepted");
-        setSection("applications");
-      },
+      go: () => setSection("commissions"),
     });
   }
   /* Applications section data: the status filter chips carry their own
@@ -4724,9 +4739,39 @@ function AdminPanel() {
     { v: "rejected", label: t("appStatusRejected"), count: appCountFor("rejected") },
   ];
 
+  /* Commissions section data: commission records live in their OWN
+     section now (the owner's question — why does a commission, due or
+     already collected, stay inside the application?). The records are
+     the accepted applications' commission fields; this section lists
+     them apart from the application inbox, due ones first, with a
+     status filter and search of their own. */
+  const commissionCountFor = (s: CommissionStatus) =>
+    acceptedApps.filter((a) => a.commissionStatus === s).length;
+  const commissionSearchText = commissionSearch.trim().toLowerCase();
+  const commissionStatusOrder: Record<CommissionStatus, number> = { pending: 0, paid: 1, waived: 2 };
+  const visibleCommissions = acceptedApps
+    .filter(
+      (a) =>
+        (!commissionFilter || a.commissionStatus === commissionFilter) &&
+        (!commissionSearchText ||
+          [a.applicantName, a.applicantPhone, a.postTitle, a.postAuthorName]
+            .join(" ")
+            .toLowerCase()
+            .includes(commissionSearchText)),
+    )
+    .slice()
+    .sort((x, y) => commissionStatusOrder[x.commissionStatus] - commissionStatusOrder[y.commissionStatus]);
+  const commissionFilterOptions: { v: "" | CommissionStatus; label: string; count: number }[] = [
+    { v: "", label: t("appFilterAll"), count: acceptedApps.length },
+    { v: "pending", label: t("commissionPending"), count: commissionCountFor("pending") },
+    { v: "paid", label: t("commissionPaid"), count: commissionCountFor("paid") },
+    { v: "waived", label: t("commissionWaived"), count: commissionCountFor("waived") },
+  ];
+
   const sectionTabs = [
     { v: "posts" as const, icon: <IconBoard className="h-4 w-4" />, label: t("tabPosts"), badge: stats?.pending ?? 0 },
     { v: "applications" as const, icon: <IconMail className="h-4 w-4" />, label: t("tabApplications"), badge: stats?.newApplications ?? 0 },
+    { v: "commissions" as const, icon: <IconMoney className="h-4 w-4" />, label: t("tabCommissions"), badge: commissionsDueBadge },
     { v: "tutors" as const, icon: <IconUser className="h-4 w-4" />, label: t("adminTutorsTab"), badge: tutorsUnverified },
     { v: "reports" as const, icon: <IconAlert className="h-4 w-4" />, label: t("tabReports"), badge: stats?.openReports ?? 0 },
     { v: "chats" as const, icon: <IconChat className="h-4 w-4" />, label: t("tabChats"), badge: chatsNeedingAdmin },
@@ -4831,19 +4876,13 @@ function AdminPanel() {
               value={stats.commissionDue}
               alert
               icon={<IconMoney className="h-4 w-4" />}
-              onClick={() => {
-                setAppStatusFilter("accepted");
-                setSection("applications");
-              }}
+              onClick={() => setSection("commissions")}
             />
             <StatBox
               label={t("statCommissionCollected")}
               value={stats.commissionCollected}
               icon={<IconMoney className="h-4 w-4" />}
-              onClick={() => {
-                setAppStatusFilter("accepted");
-                setSection("applications");
-              }}
+              onClick={() => setSection("commissions")}
             />
             <StatBox
               label={t("statOpenReports")}
@@ -5201,28 +5240,36 @@ function AdminPanel() {
               placeholder={t("adminSearchAppsPh")}
             />
           </div>
-          {/* Commission overview for the accepted applications. */}
+          {/* Commissions no longer live inside the applications:
+              accepting an application creates its commission record in
+              the separate Commissions section. This strip is only the
+              doorway — the totals at a glance and one tap over. */}
           {appsQuery.data && acceptedApps.length > 0 ? (
-            <div className="mb-3 flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--text)]">
+            <button
+              type="button"
+              onClick={() => setSection("commissions")}
+              className="mb-3 flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left"
+            >
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
                 <IconCheckCircle className="h-4 w-4 text-[var(--accent-strong)]" />
                 {t("commissionSummaryAccepted", { n: num(acceptedApps.length) })}
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold ${
-                  commissionDueSum > 0
-                    ? "border-[rgba(185,28,28,0.4)] text-[var(--danger)]"
-                    : "border-[var(--border)] text-[var(--text)]"
+                className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
+                  commissionDueSum > 0 ? "text-[var(--danger)]" : "text-[var(--text)]"
                 }`}
               >
                 <IconMoney className="h-4 w-4" />
                 {t("commissionSummaryDue", { n: num(commissionDueSum) })}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--accent-strong)]">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-strong)]">
                 <IconMoney className="h-4 w-4" />
                 {t("commissionSummaryCollected", { n: num(commissionPaidSum) })}
               </span>
-            </div>
+              <span className="ml-auto text-sm font-semibold text-[var(--accent-strong)]">
+                {t("commissionGoBtn")} →
+              </span>
+            </button>
           ) : null}
           <div className="grid grid-cols-1 gap-3">
           {appsQuery.isPending ? (
@@ -5292,9 +5339,6 @@ function AdminPanel() {
                 ) : null}
                 {a.message ? <p className="mt-1 text-sm text-[var(--dim)]">“{a.message}”</p> : null}
                 {a.status === "accepted" ? (
-                  <CommissionEditor application={a} passcode={passcode} onSaved={invalidateAdmin} />
-                ) : null}
-                {a.status === "accepted" ? (
                   <p className="mt-2 flex items-start gap-1.5 text-sm font-medium text-[var(--accent-strong)]">
                     <IconCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> {t("appAcceptedRevealNote")}
                   </p>
@@ -5302,9 +5346,9 @@ function AdminPanel() {
                   <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{t("appMediateHint")}</p>
                 ) : null}
                 {/* The decision row: Approve and Decline are the two big
-                    decisions — approving starts the commission record
-                    above. The smaller buttons only move the application
-                    between the working states. */}
+                    decisions — approving starts the commission record in
+                    the Commissions section. The smaller buttons only move
+                    the application between the working states. */}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {a.status !== "accepted" ? (
                     <button
@@ -5366,6 +5410,17 @@ function AdminPanel() {
                   >
                     <IconChat className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("appGoToChatBtn")}
                   </button>
+                  {/* The commission itself is handled in the separate
+                      Commissions section — this only jumps there. */}
+                  {a.status === "accepted" ? (
+                    <button
+                      type="button"
+                      onClick={() => setSection("commissions")}
+                      className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--accent-strong)]"
+                    >
+                      <IconMoney className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("commissionGoBtn")}
+                    </button>
+                  ) : null}
                   <span className="ml-auto">
                     {confirmDeleteAppId === a.id ? (
                       <span className="inline-flex gap-2">
@@ -5398,6 +5453,133 @@ function AdminPanel() {
               </article>
             ))
           )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Commissions — their own section, apart from the applications.
+          Every accepted application's commission record lives here:
+          due (বাকি) ones first, then collected, then waived. The
+          amount and the paid/waived state are edited right on the
+          record; the application itself only carries the status chip. */}
+      {section === "commissions" ? (
+        <div>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold text-[var(--text)]">{t("tabCommissions")}</h3>
+            {appsQuery.data ? (
+              <span className="text-sm text-[var(--dim)]">{t("adminCommissionsCount", { n: num(acceptedApps.length) })}</span>
+            ) : null}
+          </div>
+          <p className="mb-3 text-sm leading-relaxed text-[var(--dim)]">{t("commissionSectionNote")}</p>
+          {/* Totals across every commission record. */}
+          {appsQuery.data && acceptedApps.length > 0 ? (
+            <div className="mb-3 flex flex-wrap gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold ${
+                  commissionDueSum > 0
+                    ? "border-[rgba(185,28,28,0.4)] text-[var(--danger)]"
+                    : "border-[var(--border)] text-[var(--text)]"
+                }`}
+              >
+                <IconMoney className="h-4 w-4" />
+                {t("commissionSummaryDue", { n: num(commissionDueSum) })}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--accent-strong)]">
+                <IconMoney className="h-4 w-4" />
+                {t("commissionSummaryCollected", { n: num(commissionPaidSum) })}
+              </span>
+            </div>
+          ) : null}
+          {/* Status filter — due / collected / waived, each with its
+              own count, same chip pattern as the applications inbox. */}
+          <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label={t("commissionFilterAria")}>
+            {commissionFilterOptions.map((o) => (
+              <button
+                key={o.v || "all"}
+                type="button"
+                aria-pressed={commissionFilter === o.v}
+                onClick={() => setCommissionFilter(o.v)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                  commissionFilter === o.v
+                    ? "bg-[var(--accent)] text-white"
+                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--dim)]"
+                }`}
+              >
+                {o.label}
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
+                    commissionFilter === o.v ? "bg-white/25 text-white" : "bg-[var(--surface-2)] text-[var(--dim)]"
+                  }`}
+                >
+                  {num(o.count)}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="mb-3 max-w-md">
+            <input
+              type="search"
+              aria-label={t("adminSearchAria")}
+              className={inputCls}
+              value={commissionSearch}
+              onChange={(e) => setCommissionSearch(e.target.value)}
+              placeholder={t("adminSearchAppsPh")}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3">
+            {appsQuery.isPending ? (
+              <p className="py-8 text-center text-[var(--dim)]">{t("loadingShort")}</p>
+            ) : acceptedApps.length === 0 ? (
+              <EmptyState title={t("commissionNoneTitle")} body={t("commissionNoneBody")} />
+            ) : visibleCommissions.length === 0 ? (
+              commissionSearchText ? (
+                <EmptyState title={t("adminNoMatchTitle")} body={t("adminNoMatchBody")} />
+              ) : (
+                <EmptyState title={t("commissionFilterEmptyTitle")} body={t("commissionFilterEmptyBody")} />
+              )
+            ) : (
+              visibleCommissions.map((a) => (
+                <article
+                  key={a.id}
+                  className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Chip
+                      tone={a.commissionStatus === "paid" ? "green" : a.commissionStatus === "waived" ? "soft" : "blue"}
+                    >
+                      <IconMoney className="h-3.5 w-3.5" />{" "}
+                      {a.commissionAmount == null
+                        ? t("commissionChipUnset")
+                        : a.commissionStatus === "paid"
+                          ? `${t("commissionChipPaid")}: ৳${num(a.commissionAmount)}`
+                          : a.commissionStatus === "waived"
+                            ? t("commissionChipWaived")
+                            : `${t("commissionChipDue")}: ৳${num(a.commissionAmount)}`}
+                    </Chip>
+                    <span className="ml-auto text-xs text-[var(--dim)]">{fullDate(a.createdAt, lang)}</span>
+                  </div>
+                  <p className="mt-2 text-sm text-[var(--dim)]">
+                    {t("postColon")} <span className="font-semibold text-[var(--text)]">{a.postTitle}</span>
+                  </p>
+                  <p className="mt-0.5 text-sm text-[var(--text)]">
+                    {a.applicantName} ·{" "}
+                    <a className="font-semibold text-[var(--accent-strong)]" href={`tel:${a.applicantPhone}`}>
+                      {a.applicantPhone}
+                    </a>
+                  </p>
+                  {a.postAuthorPhone ? (
+                    <p className="mt-0.5 text-sm text-[var(--dim)]">
+                      {t("postAuthorColon")}{" "}
+                      <span className="font-semibold text-[var(--text)]">{a.postAuthorName}</span> ·{" "}
+                      <a className="font-semibold text-[var(--accent-strong)]" href={`tel:${a.postAuthorPhone}`}>
+                        {a.postAuthorPhone}
+                      </a>
+                    </p>
+                  ) : null}
+                  <CommissionEditor application={a} passcode={passcode} onSaved={invalidateAdmin} />
+                </article>
+              ))
+            )}
           </div>
         </div>
       ) : null}

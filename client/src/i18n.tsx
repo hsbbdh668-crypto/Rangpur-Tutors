@@ -485,6 +485,7 @@ const S = {
   statsLoading: { bn: "পরিসংখ্যান লোড হচ্ছে…", en: "Loading statistics…" },
   tabPosts: { bn: "পোস্টসমূহ", en: "Posts" },
   tabApplications: { bn: "আবেদন", en: "Applications" },
+  tabCommissions: { bn: "কমিশন", en: "Commissions" },
   tabReports: { bn: "রিপোর্ট", en: "Reports" },
   tabSettings: { bn: "সেটিংস", en: "Settings" },
   adminSectionsAria: { bn: "অ্যাডমিন বিভাগ", en: "Admin sections" },
@@ -653,7 +654,25 @@ const S = {
     bn: "অন্য স্ট্যাটাস বেছে দেখুন — সব আবেদন উপরের ফিল্টারেই আছে।",
     en: "Try another status — every application is under the filter above.",
   },
-  /* Commission overview inside the applications section. */
+  /* Commissions live in their own admin section now, apart from the
+     applications — the applications section only links over to it. */
+  commissionGoBtn: { bn: "কমিশন দেখুন", en: "View commissions" },
+  adminCommissionsCount: { bn: "{n}টি কমিশন", en: "{n} commissions" },
+  commissionSectionNote: {
+    bn: "গৃহীত আবেদনের কমিশন এখন আবেদনের ভেতরে নয়, আলাদা এই অংশে থাকে — বাকি থাকলেও এখানে, আদায় হয়ে গেলেও এখানেই হিসাব মিলবে।",
+    en: "An accepted application's commission no longer sits inside the application — it lives in this separate section, whether it is still due or already collected.",
+  },
+  commissionFilterAria: { bn: "কমিশনের অবস্থা দিয়ে ছাঁকুন", en: "Filter commissions by status" },
+  commissionNoneTitle: { bn: "এখনো কোনো কমিশন নেই", en: "No commissions yet" },
+  commissionNoneBody: {
+    bn: "আবেদন গৃহীত হলেই তার কমিশন এখানে আসবে — বাকি, পরিশোধিত আর মওকুফ সব এখান থেকেই সামলানো যাবে।",
+    en: "As soon as an application is accepted, its commission appears here — due, paid and waived are all handled from this section.",
+  },
+  commissionFilterEmptyTitle: { bn: "এই অবস্থায় কোনো কমিশন নেই", en: "No commissions with this status" },
+  commissionFilterEmptyBody: {
+    bn: "অন্য অবস্থা বেছে দেখুন — সব কমিশন উপরের ফিল্টারেই আছে।",
+    en: "Try another status — every commission is under the filter above.",
+  },
   commissionSummaryAccepted: { bn: "গৃহীত আবেদন: {n}", en: "Accepted: {n}" },
   commissionSummaryDue: { bn: "কমিশন বাকি: ৳{n}", en: "Commission due: ৳{n}" },
   commissionSummaryCollected: { bn: "আদায় হয়েছে: ৳{n}", en: "Collected: ৳{n}" },
