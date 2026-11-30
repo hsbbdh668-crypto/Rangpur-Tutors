@@ -346,7 +346,11 @@ async function approvedPosterTask(ctx: Ctx, token: string) {
     Full applicant numbers are never sent to tutors until the middleman
     rules land; only this masked form leaves the server. */
 function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
+  // Normalize first (leading 880 -> 0) so the same number masks
+  // identically however it was typed — masked forms are compared
+  // against each other (e.g. the tutor dashboard's "My offers").
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("880")) digits = `0${digits.slice(3)}`;
   if (digits.length < 7) return "***";
   return `${digits.slice(0, 3)}XX-XXX${digits.slice(-3)}`;
 }
@@ -1048,8 +1052,11 @@ export const Actions = {
         .where(eq(schema.posts.id, app.postId))
         .limit(1);
       const post = postRows[0];
-      // Only applications on the tutor's own posts (phone-linked).
-      if (!post || post.phone !== tutor.phone) {
+      // Only applications on the tutor's own posts (phone-linked,
+      // format-insensitive like every other phone check — a raw !==
+      // here made the dashboard's Accept button fail for any tutor
+      // whose post phone was typed in a different format).
+      if (!post || !phonesMatch(post.phone, tutor.phone)) {
         throw new Error("এই আবেদনটি আপনার পোস্টের নয়");
       }
       if (args.status === "accepted") {
@@ -1409,7 +1416,12 @@ export const Actions = {
       ) => b.createdAt.getTime() - a.createdAt.getTime();
       return {
         sent: apps
-          .filter((a) => a.applicantPhone === tutor.phone)
+          // Phone matching is format-insensitive (phonesMatch): numbers
+          // are stored exactly as typed, so "01712…", "+8801712…" and
+          // "01712-…" must all match the tutor's account phone — a raw
+          // === here hid the application (and, after approval, the
+          // guardian's revealed number) from the tutor's dashboard.
+          .filter((a) => phonesMatch(a.applicantPhone, tutor.phone))
           .sort(byDesc)
           .map((a) => {
             const postPhone = byId.get(a.postId)?.phone ?? "";
@@ -1427,7 +1439,10 @@ export const Actions = {
             };
           }),
         received: apps
-          .filter((a) => byId.get(a.postId)?.phone === tutor.phone)
+          .filter((a) => {
+            const post = byId.get(a.postId);
+            return post ? phonesMatch(post.phone, tutor.phone) : false;
+          })
           .sort(byDesc)
           .map((a) => ({
             id: a.id,
@@ -1592,7 +1607,7 @@ export const Actions = {
 
   adminStats: defineAction({
     privileged: ADMIN_PRIVILEGED,
-    description: "Admin dashboard counts by post status, applications and open reports.",
+    description: "Admin dashboard counts by post status, applications and open reports, plus the commission overview: accepted applications, commission still due (BDT) and commission collected (BDT).",
     request: z.object({ passcode: z.string().min(1).max(60) }),
     response: z.object({
       pending: z.number(),
@@ -1603,6 +1618,9 @@ export const Actions = {
       tutorPosts: z.number(),
       applications: z.number(),
       newApplications: z.number(),
+      acceptedApplications: z.number(),
+      commissionDue: z.number(),
+      commissionCollected: z.number(),
       openReports: z.number(),
       favorites: z.number(),
     }),
@@ -1613,6 +1631,10 @@ export const Actions = {
       const apps = await db.select().from(schema.applications);
       const reps = await db.select().from(schema.reports);
       const favs = await db.select().from(schema.favorites);
+      // Commission money only exists on accepted applications (accepting
+      // creates the record); amounts the admin has not filled in yet
+      // count as 0 due, never as collected.
+      const accepted = apps.filter((a) => a.status === "accepted");
       return {
         pending: rows.filter((r) => r.status === "pending").length,
         approved: rows.filter((r) => r.status === "approved").length,
@@ -1622,6 +1644,13 @@ export const Actions = {
         tutorPosts: rows.filter((r) => r.kind === "tutor").length,
         applications: apps.length,
         newApplications: apps.filter((a) => a.status === "new").length,
+        acceptedApplications: accepted.length,
+        commissionDue: accepted
+          .filter((a) => a.commissionStatus === "pending")
+          .reduce((sum, a) => sum + (a.commissionAmount ?? 0), 0),
+        commissionCollected: accepted
+          .filter((a) => a.commissionStatus === "paid")
+          .reduce((sum, a) => sum + (a.commissionAmount ?? 0), 0),
         openReports: reps.filter((r) => r.status === "open").length,
         favorites: favs.length,
       };
@@ -1695,6 +1724,39 @@ export const Actions = {
     },
   }),
 
+  adminDeleteTutor: defineAction({
+    description: "Admin only (passcode): permanently deletes a tutor account together with its login sessions and uploaded documents (profile photo, NID, certificates — rows and stored files). The tutor's published posts are NOT deleted; they stay manageable from the posts section.",
+    request: z.object({
+      passcode: z.string().min(1).max(200),
+      tutorId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      await checkPasscode(ctx, args.passcode);
+      const db = ctx.db<typeof schema>();
+      const docs = await db
+        .select()
+        .from(schema.tutorDocuments)
+        .where(eq(schema.tutorDocuments.tutorId, args.tutorId));
+      for (const d of docs) {
+        try {
+          await ctx.blobs.delete(d.blobKey);
+        } catch {
+          // The file may already be gone; the account deletion proceeds.
+        }
+      }
+      await db
+        .delete(schema.tutorDocuments)
+        .where(eq(schema.tutorDocuments.tutorId, args.tutorId));
+      await db
+        .delete(schema.tutorSessions)
+        .where(eq(schema.tutorSessions.tutorId, args.tutorId));
+      await db.delete(schema.tutors).where(eq(schema.tutors.id, args.tutorId));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
   adminListPosts: defineAction({
     privileged: ADMIN_PRIVILEGED,
     description: "Admin: lists posts, optionally filtered by status and kind, newest first.",
@@ -1738,6 +1800,29 @@ export const Actions = {
         .where(eq(schema.posts.id, args.id));
       ctx.invalidateQueries();
       return { ok: true };
+    },
+  }),
+
+  adminApproveAllPending: defineAction({
+    privileged: ADMIN_PRIVILEGED,
+    description: "Admin: approves every post still waiting for approval in one go and returns how many were approved.",
+    request: z.object({ passcode: z.string().min(1).max(60) }),
+    response: z.object({ ok: z.literal(true), approvedCount: z.number() }),
+    async handler(ctx, args): Promise<{ ok: true; approvedCount: number }> {
+      await checkPasscode(ctx, args.passcode);
+      const db = ctx.db<typeof schema>();
+      const pending = await db
+        .select({ id: schema.posts.id })
+        .from(schema.posts)
+        .where(eq(schema.posts.status, "pending"));
+      if (pending.length > 0) {
+        await db
+          .update(schema.posts)
+          .set({ status: "approved", updatedAt: new Date() })
+          .where(eq(schema.posts.status, "pending"));
+      }
+      ctx.invalidateQueries();
+      return { ok: true, approvedCount: pending.length };
     },
   }),
 
@@ -1856,6 +1941,12 @@ export const Actions = {
           postId: z.number(),
           postTitle: z.string(),
           postKind: kindEnum.nullable(),
+          // The post author's name + FULL phone: the admin mediates
+          // between the two sides, so the card must let him reach the
+          // author (e.g. the guardian) as well as the applicant. Admin
+          // only — this action is passcode-gated.
+          postAuthorName: z.string(),
+          postAuthorPhone: z.string(),
           applicantName: z.string(),
           applicantPhone: z.string(),
           applicantRole: z.enum(["tutor", "guardian"]),
@@ -1885,6 +1976,8 @@ export const Actions = {
             postId: r.postId,
             postTitle: post?.title ?? "(মুছে ফেলা পোস্ট)",
             postKind: post?.kind ?? null,
+            postAuthorName: post?.authorName ?? "",
+            postAuthorPhone: post?.phone ?? "",
             applicantName: r.applicantName,
             applicantPhone: r.applicantPhone,
             applicantRole: r.applicantRole,
@@ -2027,6 +2120,23 @@ export const Actions = {
         .update(schema.reports)
         .set({ status: args.status })
         .where(eq(schema.reports.id, args.id));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  adminDeleteReport: defineAction({
+    privileged: ADMIN_PRIVILEGED,
+    description: "Admin: permanently deletes one report record. The reported post itself is not touched — delete it from the posts section if needed.",
+    request: z.object({
+      passcode: z.string().min(1).max(60),
+      id: z.number().int().positive(),
+    }),
+    response: okResponse,
+    async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
+      await checkPasscode(ctx, args.passcode);
+      const db = ctx.db<typeof schema>();
+      await db.delete(schema.reports).where(eq(schema.reports.id, args.id));
       ctx.invalidateQueries();
       return { ok: true };
     },
@@ -2595,6 +2705,28 @@ export const Actions = {
       await db
         .update(schema.chatConversations)
         .set(patch)
+        .where(eq(schema.chatConversations.id, args.conversationId));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  adminChatDelete: defineAction({
+    privileged: ADMIN_PRIVILEGED,
+    description: "Admin: permanently deletes a chat conversation together with all of its messages.",
+    request: z.object({
+      passcode: z.string().min(1).max(60),
+      conversationId: z.number().int().positive(),
+    }),
+    response: okResponse,
+    async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
+      await checkPasscode(ctx, args.passcode);
+      const db = ctx.db<typeof schema>();
+      await db
+        .delete(schema.chatMessages)
+        .where(eq(schema.chatMessages.conversationId, args.conversationId));
+      await db
+        .delete(schema.chatConversations)
         .where(eq(schema.chatConversations.id, args.conversationId));
       ctx.invalidateQueries();
       return { ok: true };

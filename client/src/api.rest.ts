@@ -57,9 +57,15 @@
 //                        uploads: profile photo (public), NID photo and
 //                        certificates (PRIVATE — only the owning tutor's
 //                        session and the admin ever receive them).
-//   adminListTutors / adminTutorDocuments / adminSetTutorVerified
-//                        POST /api/admin { action: "listTutors" |
-//                        "tutorDocuments" | "setTutorVerified", passcode, … }
+//   adminListTutors / adminTutorDocuments / adminSetTutorVerified /
+//   adminDeleteTutor     POST /api/admin { action: "listTutors" |
+//                        "tutorDocuments" | "setTutorVerified" |
+//                        "deleteTutor", passcode, … }
+//   adminApproveAllPending POST /api/admin { action: "approveAllPending" }
+//                        — approves every pending post at once.
+//   adminStats           also returns the commission overview
+//                        (acceptedApplications, commissionDue,
+//                        commissionCollected).
 
 export interface Post {
   id: number;
@@ -115,6 +121,10 @@ export interface AdminApplication {
   postId: number;
   postTitle: string;
   postKind: "guardian" | "tutor" | null;
+  /** The post author's name + full phone (admin only): the other side
+      of the match, so the admin can talk to both sides before approving. */
+  postAuthorName: string;
+  postAuthorPhone: string;
   applicantName: string;
   applicantPhone: string;
   applicantRole: "tutor" | "guardian";
@@ -313,6 +323,9 @@ export interface AdminStats extends BoardStats {
   rejected: number;
   closed: number;
   newApplications: number;
+  acceptedApplications: number;
+  commissionDue: number;
+  commissionCollected: number;
   openReports: number;
   favorites: number;
 }
@@ -540,6 +553,15 @@ export const restApi = {
     return post<{ ok: boolean }>("/api/admin", { action: "setPostStatus", ...args });
   },
 
+  adminApproveAllPending: async (args: {
+    passcode: string;
+  }): Promise<{ ok: boolean; approvedCount: number }> => {
+    return post<{ ok: boolean; approvedCount: number }>("/api/admin", {
+      action: "approveAllPending",
+      ...args,
+    });
+  },
+
   adminSetPostFlags: async (args: {
     passcode: string;
     id: number;
@@ -622,6 +644,13 @@ export const restApi = {
     status: AdminReport["status"];
   }): Promise<{ ok: boolean }> => {
     return post<{ ok: boolean }>("/api/admin", { action: "setReportStatus", ...args });
+  },
+
+  adminDeleteReport: async (args: {
+    passcode: string;
+    id: number;
+  }): Promise<{ ok: boolean }> => {
+    return post<{ ok: boolean }>("/api/admin", { action: "deleteReport", ...args });
   },
 
   adminUpdateSettings: async (args: {
@@ -726,6 +755,13 @@ export const restApi = {
     mode: "ai" | "admin";
   }): Promise<{ ok: boolean }> => {
     return post<{ ok: boolean }>("/api/admin", { action: "chatSetMode", ...args });
+  },
+
+  adminChatDelete: async (args: {
+    passcode: string;
+    conversationId: number;
+  }): Promise<{ ok: boolean }> => {
+    return post<{ ok: boolean }>("/api/admin", { action: "chatDelete", ...args });
   },
 
   // ---------------- Chatbot training (admin, POST /api/admin) ----------------
@@ -881,6 +917,16 @@ export const restApi = {
   }): Promise<{ ok: boolean }> => {
     return post<{ ok: boolean }>("/api/admin", {
       action: "setTutorVerified",
+      ...args,
+    });
+  },
+
+  adminDeleteTutor: async (args: {
+    passcode: string;
+    tutorId: number;
+  }): Promise<{ ok: boolean }> => {
+    return post<{ ok: boolean }>("/api/admin", {
+      action: "deleteTutor",
       ...args,
     });
   },

@@ -64,6 +64,23 @@ function verifyPassword(password: string, hash: string, salt: string): boolean {
   }
 }
 
+/** Digits only, leading 880 -> 0, so 8801712345678 matches 01712345678.
+    Phone matching MUST be format-insensitive everywhere: numbers are
+    stored exactly as typed ("01712…", "+8801712…", "01712-…" are all
+    valid), and the raw === comparisons this replaces hid a tutor's
+    applications from their dashboard and made their Accept button
+    fail — the guardian side already matched this way (api/apply.ts). */
+function normalizePhoneDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.startsWith("880") ? `0${digits.slice(3)}` : digits;
+}
+
+function phonesMatch(a: string, b: string): boolean {
+  const na = normalizePhoneDigits(a);
+  const nb = normalizePhoneDigits(b);
+  return na.length >= 6 && na === nb;
+}
+
 function parseList(v: unknown): string[] {
   try {
     const parsed: unknown = JSON.parse(String(v ?? "[]"));
@@ -133,7 +150,11 @@ async function resolveTutor(token: string): Promise<Row | null> {
     Full applicant numbers are never sent to tutors until the middleman
     rules land; only this masked form leaves the server. */
 function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
+  // Normalize first (leading 880 -> 0) so the same number masks
+  // identically however it was typed — masked forms are compared
+  // against each other (e.g. the tutor dashboard's "My offers").
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("880")) digits = `0${digits.slice(3)}`;
   if (digits.length < 7) return "***";
   return `${digits.slice(0, 3)}XX-XXX${digits.slice(-3)}`;
 }
@@ -430,10 +451,13 @@ export async function POST(req: Request): Promise<Response> {
       });
       return json({
         sent: appRows.rows
-          .filter((a) => String(a.applicant_phone) === tutorPhone)
+          .filter((a) => phonesMatch(String(a.applicant_phone), tutorPhone))
           .map(toSent),
         received: appRows.rows
-          .filter((a) => byId.get(Number(a.post_id))?.phone === tutorPhone)
+          .filter((a) => {
+            const postPhone = byId.get(Number(a.post_id))?.phone;
+            return postPhone !== undefined && phonesMatch(postPhone, tutorPhone);
+          })
           .map(toReceived),
       });
     }
@@ -462,8 +486,9 @@ export async function POST(req: Request): Promise<Response> {
         args: [Number(appRow.post_id)],
       });
       const postRow = post.rows[0];
-      // Only applications on the tutor's own posts (phone-linked).
-      if (!postRow || String(postRow.phone ?? "") !== tutorPhone) {
+      // Only applications on the tutor's own posts (phone-linked,
+      // format-insensitive — see phonesMatch above).
+      if (!postRow || !phonesMatch(String(postRow.phone ?? ""), tutorPhone)) {
         return badRequest("এই আবেদনটি আপনার পোস্টের নয়");
       }
       if (status === "accepted") {

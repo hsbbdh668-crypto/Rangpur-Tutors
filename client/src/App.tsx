@@ -76,6 +76,7 @@ import {
   IconLock,
   IconMail,
   IconMegaphone,
+  IconMoney,
   IconPen,
   IconPhone,
   IconPin,
@@ -2288,7 +2289,11 @@ function TutorEditProfile({
     used only to match the tutor's own posts: public posts arrive with
     the phone already masked, so "My offers" compares masked forms. */
 function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
+  // Normalize first (leading 880 -> 0) so the same number masks
+  // identically however it was typed — masked forms are compared
+  // against each other (e.g. the tutor dashboard's "My offers").
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("880")) digits = `0${digits.slice(3)}`;
   if (digits.length < 7) return "***";
   return `${digits.slice(0, 3)}XX-XXX${digits.slice(-3)}`;
 }
@@ -2710,14 +2715,19 @@ function TutorDashboard({
     },
   });
 
+  const [appsActionError, setAppsActionError] = useState("");
   const appStatusMutation = useMutation({
     mutationFn: async (v: {
       applicationId: number;
       status: "contacted" | "accepted" | "rejected";
     }) => await api.tutorSetApplicationStatus({ token, ...v }),
     onSuccess: () => {
+      setAppsActionError("");
       void queryClient.invalidateQueries({ queryKey: ["tutorMyApplications", token] });
     },
+    // Without this the Accept/Reject tap failed silently and the tutor
+    // could not tell anything had gone wrong.
+    onError: () => setAppsActionError(t("failedShort")),
   });
 
   const appStatusLabel = (s: "new" | "contacted" | "accepted" | "rejected") =>
@@ -2989,6 +2999,9 @@ function TutorDashboard({
       {tab === "apps" ? (
         <div>
           <h3 className="mb-3 text-lg font-bold text-[var(--text)]">{t("myAppsTitle")}</h3>
+          {appsActionError ? (
+            <p className="mb-3 text-sm font-medium text-[var(--danger)]">{appsActionError}</p>
+          ) : null}
           {appsQuery.isPending ? (
             <p className="py-8 text-center text-[var(--dim)]">{t("loadingShort")}</p>
           ) : appsQuery.isError ? (
@@ -4175,6 +4188,9 @@ function AdminTutors({ passcode }: { passcode: string }) {
   const [openId, setOpenId] = useState<number | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [verifyError, setVerifyError] = useState("");
+  const [confirmDeleteTutorId, setConfirmDeleteTutorId] = useState<number | null>(null);
+  const [deletedNote, setDeletedNote] = useState("");
+  const [tutorSearch, setTutorSearch] = useState("");
 
   const tutorsQuery = useQuery({
     queryKey: ["adminTutors", passcode],
@@ -4193,6 +4209,18 @@ function AdminTutors({ passcode }: { passcode: string }) {
       void queryClient.invalidateQueries({ queryKey: ["adminTutors"] });
     },
     onError: () => setVerifyError(t("failedShort")),
+  });
+  const deleteTutorMutation = useMutation({
+    mutationFn: async (tutorId: number) => await api.adminDeleteTutor({ passcode, tutorId }),
+    onSuccess: () => {
+      setConfirmDeleteTutorId(null);
+      setVerifyError("");
+      setDeletedNote(t("adminTutorDeleted"));
+      void queryClient.invalidateQueries({ queryKey: ["adminTutors"] });
+      void queryClient.invalidateQueries({ queryKey: ["adminStats"] });
+      void queryClient.invalidateQueries({ queryKey: ["posts"] });
+    },
+    onError: () => setVerifyError(t("couldNotDelete")),
   });
 
   if (tutorsQuery.isPending) {
@@ -4234,11 +4262,39 @@ function AdminTutors({ passcode }: { passcode: string }) {
     );
   };
 
+  const tutorSearchText = tutorSearch.trim().toLowerCase();
+  const visibleTutors = tutors.filter(
+    (tu) =>
+      !tutorSearchText ||
+      [tu.name, tu.phone, tu.university, tu.department]
+        .join(" ")
+        .toLowerCase()
+        .includes(tutorSearchText),
+  );
+
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-sm text-[var(--dim)]">{t("adminDocsPrivateNote")}</p>
+      <div className="max-w-md">
+        <input
+          type="search"
+          aria-label={t("adminSearchAria")}
+          className={inputCls}
+          value={tutorSearch}
+          onChange={(e) => setTutorSearch(e.target.value)}
+          placeholder={t("adminSearchTutorsPh")}
+        />
+      </div>
       {verifyError ? <p className="text-sm font-medium text-[var(--danger)]">{verifyError}</p> : null}
-      {tutors.map((tu: AdminTutor) => (
+      {deletedNote ? (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--accent-strong)]">
+          <IconCheckCircle className="h-4 w-4 shrink-0" /> {deletedNote}
+        </p>
+      ) : null}
+      {visibleTutors.length === 0 ? (
+        <p className="py-4 text-center text-sm text-[var(--dim)]">{t("adminNoTutorsMatch")}</p>
+      ) : null}
+      {visibleTutors.map((tu: AdminTutor) => (
         <article
           key={tu.id}
           className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -4296,7 +4352,40 @@ function AdminTutors({ passcode }: { passcode: string }) {
             >
               {tu.verified ? t("adminUnverifyAccountBtn") : t("adminVerifyAccountBtn")}
             </button>
+            {confirmDeleteTutorId === tu.id ? (
+              <>
+                <button
+                  type="button"
+                  disabled={deleteTutorMutation.isPending}
+                  onClick={() => deleteTutorMutation.mutate(tu.id)}
+                  className="rounded-full bg-[var(--danger)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                >
+                  {t("adminDeleteTutorConfirm")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteTutorId(null)}
+                  className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--dim)]"
+                >
+                  {t("keepBtn")}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeletedNote("");
+                  setConfirmDeleteTutorId(tu.id);
+                }}
+                className="rounded-full px-3 py-2 text-sm font-semibold text-[var(--danger)]"
+              >
+                <IconTrash className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("adminDeleteTutorBtn")}
+              </button>
+            )}
           </div>
+          {confirmDeleteTutorId === tu.id ? (
+            <p className="mt-2 text-xs text-[var(--dim)]">{t("adminDeleteTutorNote")}</p>
+          ) : null}
           {openId === tu.id ? (
             <div className="mt-2 border-t border-[var(--border)] pt-2">
               {docsQuery.isPending ? (
@@ -4330,6 +4419,13 @@ function AdminPanel() {
   const [kindFilter, setKindFilter] = useState<"" | "guardian" | "tutor">("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteAppId, setConfirmDeleteAppId] = useState<number | null>(null);
+  const [appStatusFilter, setAppStatusFilter] = useState<"" | AdminApplication["status"]>("");
+  const [confirmApproveAll, setConfirmApproveAll] = useState(false);
+  const [approveAllNote, setApproveAllNote] = useState("");
+  const [postSearch, setPostSearch] = useState("");
+  const [appSearch, setAppSearch] = useState("");
+  const [confirmDeleteReportId, setConfirmDeleteReportId] = useState<number | null>(null);
+  const [confirmDeletePostFromReportId, setConfirmDeletePostFromReportId] = useState<number | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
   const [actionError, setActionError] = useState("");
 
@@ -4455,6 +4551,15 @@ function AdminPanel() {
     onSuccess: invalidateAdmin,
     onError: () => setActionError(t("failedShort")),
   });
+  const approveAllMutation = useMutation({
+    mutationFn: async () => await api.adminApproveAllPending({ passcode }),
+    onSuccess: (res) => {
+      setConfirmApproveAll(false);
+      setApproveAllNote(t("approveAllDone", { n: num(res.approvedCount) }));
+      invalidateAdmin();
+    },
+    onError: () => setActionError(t("failedShort")),
+  });
   const appDeleteMutation = useMutation({
     mutationFn: async (id: number) => await api.adminDeleteApplication({ passcode, id }),
     onSuccess: () => {
@@ -4468,6 +4573,22 @@ function AdminPanel() {
       await api.adminSetReportStatus({ passcode, ...v }),
     onSuccess: invalidateAdmin,
     onError: () => setActionError(t("failedShort")),
+  });
+  const reportDeleteMutation = useMutation({
+    mutationFn: async (id: number) => await api.adminDeleteReport({ passcode, id }),
+    onSuccess: () => {
+      setConfirmDeleteReportId(null);
+      invalidateAdmin();
+    },
+    onError: () => setActionError(t("couldNotDelete")),
+  });
+  const reportPostDeleteMutation = useMutation({
+    mutationFn: async (id: number) => await api.adminDeletePost({ passcode, id }),
+    onSuccess: () => {
+      setConfirmDeletePostFromReportId(null);
+      invalidateAdmin();
+    },
+    onError: () => setActionError(t("couldNotDelete")),
   });
 
   if (!authed) {
@@ -4533,7 +4654,10 @@ function AdminPanel() {
       key: "apps",
       label: t("statNewApps"),
       count: stats.newApplications,
-      go: () => setSection("applications"),
+      go: () => {
+        setAppStatusFilter("new");
+        setSection("applications");
+      },
     });
   }
   if (stats && stats.openReports > 0) {
@@ -4552,6 +4676,54 @@ function AdminPanel() {
       go: () => setSection("chats"),
     });
   }
+  if (stats && stats.commissionDue > 0) {
+    attention.push({
+      key: "commission",
+      label: t("statCommissionDue"),
+      count: stats.commissionDue,
+      go: () => {
+        setAppStatusFilter("accepted");
+        setSection("applications");
+      },
+    });
+  }
+  /* Applications section data: the status filter chips carry their own
+     counts, the list shows only the chosen status, and the commission
+     summary is computed from the accepted applications in the loaded
+     list (the same figures the stats tiles show). */
+  const allApps = appsQuery.data?.applications ?? [];
+  const appCountFor = (s: AdminApplication["status"]) => allApps.filter((a) => a.status === s).length;
+  const appSearchText = appSearch.trim().toLowerCase();
+  const visibleApps = allApps.filter(
+    (a) =>
+      (!appStatusFilter || a.status === appStatusFilter) &&
+      (!appSearchText ||
+        [a.applicantName, a.applicantPhone, a.postTitle]
+          .join(" ")
+          .toLowerCase()
+          .includes(appSearchText)),
+  );
+  const postSearchText = postSearch.trim().toLowerCase();
+  const visiblePosts = (postsQuery.data?.posts ?? []).filter(
+    (p) =>
+      !postSearchText ||
+      [p.title, p.authorName, p.phone].join(" ").toLowerCase().includes(postSearchText),
+  );
+  const acceptedApps = allApps.filter((a) => a.status === "accepted");
+  const commissionDueSum = acceptedApps
+    .filter((a) => a.commissionStatus === "pending")
+    .reduce((sum, a) => sum + (a.commissionAmount ?? 0), 0);
+  const commissionPaidSum = acceptedApps
+    .filter((a) => a.commissionStatus === "paid")
+    .reduce((sum, a) => sum + (a.commissionAmount ?? 0), 0);
+  const appFilterOptions: { v: "" | AdminApplication["status"]; label: string; count: number }[] = [
+    { v: "", label: t("appFilterAll"), count: allApps.length },
+    { v: "new", label: t("appStatusNew"), count: appCountFor("new") },
+    { v: "contacted", label: t("appStatusContacted"), count: appCountFor("contacted") },
+    { v: "accepted", label: t("appStatusAccepted"), count: appCountFor("accepted") },
+    { v: "rejected", label: t("appStatusRejected"), count: appCountFor("rejected") },
+  ];
+
   const sectionTabs = [
     { v: "posts" as const, icon: <IconBoard className="h-4 w-4" />, label: t("tabPosts"), badge: stats?.pending ?? 0 },
     { v: "applications" as const, icon: <IconMail className="h-4 w-4" />, label: t("tabApplications"), badge: stats?.newApplications ?? 0 },
@@ -4640,7 +4812,38 @@ function AdminPanel() {
               value={stats.newApplications}
               alert
               icon={<IconBell className="h-4 w-4" />}
-              onClick={() => setSection("applications")}
+              onClick={() => {
+                setAppStatusFilter("new");
+                setSection("applications");
+              }}
+            />
+            <StatBox
+              label={t("statAcceptedApps")}
+              value={stats.acceptedApplications}
+              icon={<IconCheckCircle className="h-4 w-4" />}
+              onClick={() => {
+                setAppStatusFilter("accepted");
+                setSection("applications");
+              }}
+            />
+            <StatBox
+              label={t("statCommissionDue")}
+              value={stats.commissionDue}
+              alert
+              icon={<IconMoney className="h-4 w-4" />}
+              onClick={() => {
+                setAppStatusFilter("accepted");
+                setSection("applications");
+              }}
+            />
+            <StatBox
+              label={t("statCommissionCollected")}
+              value={stats.commissionCollected}
+              icon={<IconMoney className="h-4 w-4" />}
+              onClick={() => {
+                setAppStatusFilter("accepted");
+                setSection("applications");
+              }}
             />
             <StatBox
               label={t("statOpenReports")}
@@ -4727,7 +4930,7 @@ function AdminPanel() {
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-lg font-bold text-[var(--text)]">{t("tabPosts")}</h3>
             {postsQuery.data ? (
-              <span className="text-sm text-[var(--dim)]">{t("adminPostsCount", { n: num(postsQuery.data.posts.length) })}</span>
+              <span className="text-sm text-[var(--dim)]">{t("adminPostsCount", { n: num(visiblePosts.length) })}</span>
             ) : null}
           </div>
           <div className="mb-3 flex flex-wrap gap-2">
@@ -4753,14 +4956,64 @@ function AdminPanel() {
               <option value="guardian">{t("guardianWord")}</option>
               <option value="tutor">{t("tutorWord")}</option>
             </select>
+            <div className="min-w-48 flex-1 sm:max-w-xs">
+              <input
+                type="search"
+                aria-label={t("adminSearchAria")}
+                className={inputCls}
+                value={postSearch}
+                onChange={(e) => setPostSearch(e.target.value)}
+                placeholder={t("adminSearchPostsPh")}
+              />
+            </div>
+            {stats && stats.pending > 0 ? (
+              confirmApproveAll ? (
+                <span className="inline-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={approveAllMutation.isPending}
+                    onClick={() => approveAllMutation.mutate()}
+                    className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    <IconCheck className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("approveAllConfirmBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmApproveAll(false)}
+                    className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--dim)]"
+                  >
+                    {t("keepBtn")}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApproveAllNote("");
+                    setConfirmApproveAll(true);
+                  }}
+                  className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
+                >
+                  <IconCheck className="mr-1 inline h-4 w-4 align-[-2px]" />{" "}
+                  {t("approveAllPendingBtn", { n: num(stats.pending) })}
+                </button>
+              )
+            ) : null}
           </div>
+          {approveAllNote ? (
+            <p className="mb-3 flex items-center gap-1.5 text-sm font-medium text-[var(--accent-strong)]">
+              <IconCheckCircle className="h-4 w-4 shrink-0" /> {approveAllNote}
+            </p>
+          ) : null}
           {postsQuery.isPending ? (
             <p className="py-8 text-center text-[var(--dim)]">{t("loadingShort")}</p>
           ) : (postsQuery.data?.posts ?? []).length === 0 ? (
             <EmptyState title={t("adminNoPostsTitle")} body={t("adminNoPostsBody")} />
+          ) : visiblePosts.length === 0 ? (
+            <EmptyState title={t("adminNoMatchTitle")} body={t("adminNoMatchBody")} />
           ) : (
             <div className="grid grid-cols-1 gap-3">
-              {(postsQuery.data?.posts ?? []).map((p) => (
+              {visiblePosts.map((p) => (
                 <article
                   key={p.id}
                   className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -4909,16 +5162,81 @@ function AdminPanel() {
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-lg font-bold text-[var(--text)]">{t("tabApplications")}</h3>
             {appsQuery.data ? (
-              <span className="text-sm text-[var(--dim)]">{t("adminAppsCount", { n: num(appsQuery.data.applications.length) })}</span>
+              <span className="text-sm text-[var(--dim)]">{t("adminAppsCount", { n: num(allApps.length) })}</span>
             ) : null}
           </div>
+          {/* Status filter — every application stays one tap away, and
+              each chip carries its own count. */}
+          <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label={t("appFilterAria")}>
+            {appFilterOptions.map((o) => (
+              <button
+                key={o.v || "all"}
+                type="button"
+                aria-pressed={appStatusFilter === o.v}
+                onClick={() => setAppStatusFilter(o.v)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                  appStatusFilter === o.v
+                    ? "bg-[var(--accent)] text-white"
+                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--dim)]"
+                }`}
+              >
+                {o.label}
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
+                    appStatusFilter === o.v ? "bg-white/25 text-white" : "bg-[var(--surface-2)] text-[var(--dim)]"
+                  }`}
+                >
+                  {num(o.count)}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="mb-3 max-w-md">
+            <input
+              type="search"
+              aria-label={t("adminSearchAria")}
+              className={inputCls}
+              value={appSearch}
+              onChange={(e) => setAppSearch(e.target.value)}
+              placeholder={t("adminSearchAppsPh")}
+            />
+          </div>
+          {/* Commission overview for the accepted applications. */}
+          {appsQuery.data && acceptedApps.length > 0 ? (
+            <div className="mb-3 flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--text)]">
+                <IconCheckCircle className="h-4 w-4 text-[var(--accent-strong)]" />
+                {t("commissionSummaryAccepted", { n: num(acceptedApps.length) })}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold ${
+                  commissionDueSum > 0
+                    ? "border-[rgba(185,28,28,0.4)] text-[var(--danger)]"
+                    : "border-[var(--border)] text-[var(--text)]"
+                }`}
+              >
+                <IconMoney className="h-4 w-4" />
+                {t("commissionSummaryDue", { n: num(commissionDueSum) })}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--accent-strong)]">
+                <IconMoney className="h-4 w-4" />
+                {t("commissionSummaryCollected", { n: num(commissionPaidSum) })}
+              </span>
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 gap-3">
           {appsQuery.isPending ? (
             <p className="py-8 text-center text-[var(--dim)]">{t("loadingShort")}</p>
-          ) : (appsQuery.data?.applications ?? []).length === 0 ? (
+          ) : allApps.length === 0 ? (
             <EmptyState title={t("noAppsTitle")} body={t("noAppsBody")} />
+          ) : visibleApps.length === 0 ? (
+            appSearchText ? (
+              <EmptyState title={t("adminNoMatchTitle")} body={t("adminNoMatchBody")} />
+            ) : (
+              <EmptyState title={t("noAppsFilterTitle")} body={t("noAppsFilterBody")} />
+            )
           ) : (
-            (appsQuery.data?.applications ?? []).map((a) => (
+            visibleApps.map((a) => (
               <article
                 key={a.id}
                 className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -4934,6 +5252,20 @@ function AdminPanel() {
                           : t("appStatusRejected")}
                   </Chip>
                   <Chip>{a.applicantRole === "tutor" ? t("tutorApplicationChip") : t("guardianContactChip")}</Chip>
+                  {a.status === "accepted" ? (
+                    <Chip
+                      tone={a.commissionStatus === "paid" ? "green" : a.commissionStatus === "waived" ? "soft" : "blue"}
+                    >
+                      <IconMoney className="h-3.5 w-3.5" />{" "}
+                      {a.commissionAmount == null
+                        ? t("commissionChipUnset")
+                        : a.commissionStatus === "paid"
+                          ? `${t("commissionChipPaid")}: ৳${num(a.commissionAmount)}`
+                          : a.commissionStatus === "waived"
+                            ? t("commissionChipWaived")
+                            : `${t("commissionChipDue")}: ৳${num(a.commissionAmount)}`}
+                    </Chip>
+                  ) : null}
                   <span className="ml-auto text-xs text-[var(--dim)]">{fullDate(a.createdAt, lang)}</span>
                 </div>
                 <p className="mt-2 text-sm text-[var(--dim)]">
@@ -4945,55 +5277,123 @@ function AdminPanel() {
                     {a.applicantPhone}
                   </a>
                 </p>
+                {/* The other side of the match: the post author (for a
+                    tutor's application, the guardian). The admin talks
+                    to BOTH sides before approving, so both numbers sit
+                    on the card. */}
+                {a.postAuthorPhone ? (
+                  <p className="mt-0.5 text-sm text-[var(--dim)]">
+                    {t("postAuthorColon")}{" "}
+                    <span className="font-semibold text-[var(--text)]">{a.postAuthorName}</span> ·{" "}
+                    <a className="font-semibold text-[var(--accent-strong)]" href={`tel:${a.postAuthorPhone}`}>
+                      {a.postAuthorPhone}
+                    </a>
+                  </p>
+                ) : null}
                 {a.message ? <p className="mt-1 text-sm text-[var(--dim)]">“{a.message}”</p> : null}
                 {a.status === "accepted" ? (
                   <CommissionEditor application={a} passcode={passcode} onSaved={invalidateAdmin} />
                 ) : null}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(["contacted", "accepted", "rejected", "new"] as const).map((s) =>
-                    a.status !== s ? (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => appStatusMutation.mutate({ id: a.id, status: s })}
-                        className="rounded-full border border-[var(--border)] px-3 py-1.5 text-sm font-semibold text-[var(--text)]"
-                      >
-                        {s === "contacted"
-                          ? t("markContactedBtn")
-                          : s === "accepted"
-                            ? t("markAcceptedBtn")
-                            : s === "rejected"
-                              ? t("markRejectedBtn")
-                              : t("markNewBtn")}
-                      </button>
-                    ) : null,
-                  )}
-                  {confirmDeleteAppId === a.id ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => appDeleteMutation.mutate(a.id)}
-                        className="rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-sm font-semibold text-white"
-                      >
-                        {t("confirmDeleteBtn")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteAppId(null)}
-                        className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
-                      >
-                        {t("keepBtn")}
-                      </button>
-                    </>
-                  ) : (
+                {a.status === "accepted" ? (
+                  <p className="mt-2 flex items-start gap-1.5 text-sm font-medium text-[var(--accent-strong)]">
+                    <IconCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> {t("appAcceptedRevealNote")}
+                  </p>
+                ) : a.status !== "rejected" ? (
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{t("appMediateHint")}</p>
+                ) : null}
+                {/* The decision row: Approve and Decline are the two big
+                    decisions — approving starts the commission record
+                    above. The smaller buttons only move the application
+                    between the working states. */}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {a.status !== "accepted" ? (
                     <button
                       type="button"
-                      onClick={() => setConfirmDeleteAppId(a.id)}
-                      className="rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--danger)]"
+                      disabled={appStatusMutation.isPending}
+                      onClick={() => appStatusMutation.mutate({ id: a.id, status: "accepted" })}
+                      className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
                     >
-                      <IconTrash className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("deleteWordBtn")}
+                      <IconCheck className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("appApproveBtn")}
                     </button>
-                  )}
+                  ) : null}
+                  {a.status !== "rejected" ? (
+                    <button
+                      type="button"
+                      disabled={appStatusMutation.isPending}
+                      onClick={() => appStatusMutation.mutate({ id: a.id, status: "rejected" })}
+                      className={`rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
+                        a.status === "accepted"
+                          ? "border border-[var(--border)] text-[var(--danger)]"
+                          : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                      }`}
+                    >
+                      <IconX className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("appDeclineBtn")}
+                    </button>
+                  ) : null}
+                  {a.status === "new" ? (
+                    <button
+                      type="button"
+                      onClick={() => appStatusMutation.mutate({ id: a.id, status: "contacted" })}
+                      className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text)]"
+                    >
+                      <IconPhone className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("markContactedBtn")}
+                    </button>
+                  ) : null}
+                  {a.status !== "new" ? (
+                    <button
+                      type="button"
+                      onClick={() => appStatusMutation.mutate({ id: a.id, status: "new" })}
+                      className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
+                    >
+                      {t("markNewBtn")}
+                    </button>
+                  ) : null}
+                  {a.status === "accepted" ? (
+                    <button
+                      type="button"
+                      onClick={() => appStatusMutation.mutate({ id: a.id, status: "contacted" })}
+                      className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
+                    >
+                      {t("markContactedBtn")}
+                    </button>
+                  ) : null}
+                  {/* Mediation shortcut: jump straight to the chat
+                      inbox to talk with the two sides before deciding. */}
+                  <button
+                    type="button"
+                    onClick={() => setSection("chats")}
+                    className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--accent-strong)]"
+                  >
+                    <IconChat className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("appGoToChatBtn")}
+                  </button>
+                  <span className="ml-auto">
+                    {confirmDeleteAppId === a.id ? (
+                      <span className="inline-flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => appDeleteMutation.mutate(a.id)}
+                          className="rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-sm font-semibold text-white"
+                        >
+                          {t("confirmDeleteBtn")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteAppId(null)}
+                          className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
+                        >
+                          {t("keepBtn")}
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteAppId(a.id)}
+                        className="rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--danger)]"
+                      >
+                        <IconTrash className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("deleteWordBtn")}
+                      </button>
+                    )}
+                  </span>
                 </div>
               </article>
             ))
@@ -5065,6 +5465,68 @@ function AdminPanel() {
                       {t("reopenBtn")}
                     </button>
                   ) : null}
+                  <span className="ml-auto inline-flex flex-wrap gap-2">
+                    {confirmDeletePostFromReportId === r.id ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={reportPostDeleteMutation.isPending}
+                          onClick={() => reportPostDeleteMutation.mutate(r.postId)}
+                          className="rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+                        >
+                          {t("confirmDeleteBtn")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeletePostFromReportId(null)}
+                          className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
+                        >
+                          {t("keepBtn")}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteReportId(null);
+                          setConfirmDeletePostFromReportId(r.id);
+                        }}
+                        className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--danger)]"
+                      >
+                        <IconTrash className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("reportDeletePostBtn")}
+                      </button>
+                    )}
+                    {confirmDeleteReportId === r.id ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={reportDeleteMutation.isPending}
+                          onClick={() => reportDeleteMutation.mutate(r.id)}
+                          className="rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+                        >
+                          {t("confirmDeleteBtn")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteReportId(null)}
+                          className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
+                        >
+                          {t("keepBtn")}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeletePostFromReportId(null);
+                          setConfirmDeleteReportId(r.id);
+                        }}
+                        className="rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--danger)]"
+                      >
+                        <IconTrash className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("deleteReportBtn")}
+                      </button>
+                    )}
+                  </span>
                 </div>
               </article>
             ))
@@ -5758,6 +6220,8 @@ function AdminChats({ passcode }: { passcode: string }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [reply, setReply] = useState("");
   const [error, setError] = useState("");
+  const [confirmDeleteChat, setConfirmDeleteChat] = useState(false);
+  const [chatDeletedNote, setChatDeletedNote] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const listQuery = useQuery({
@@ -5810,6 +6274,17 @@ function AdminChats({ passcode }: { passcode: string }) {
     onSuccess: invalidateChats,
     onError: () => setError(t("failedShort")),
   });
+  const deleteChatMutation = useMutation({
+    mutationFn: async () =>
+      await api.adminChatDelete({ passcode, conversationId: selectedId ?? 0 }),
+    onSuccess: () => {
+      setConfirmDeleteChat(false);
+      setSelectedId(null);
+      setChatDeletedNote(t("chatDeletedNote"));
+      invalidateChats();
+    },
+    onError: () => setError(t("couldNotDelete")),
+  });
 
   const conversations = listQuery.data?.conversations ?? [];
   const selected = detailQuery.data?.conversation ?? null;
@@ -5833,6 +6308,11 @@ function AdminChats({ passcode }: { passcode: string }) {
         </label>
       </div>
       {error ? <p className="mb-3 text-sm font-medium text-[var(--danger)]">{error}</p> : null}
+      {chatDeletedNote && selectedId == null ? (
+        <p className="mb-3 flex items-center gap-1.5 text-sm font-medium text-[var(--accent-strong)]">
+          <IconCheckCircle className="h-4 w-4 shrink-0" /> {chatDeletedNote}
+        </p>
+      ) : null}
 
       {selectedId == null ? (
         listQuery.isPending ? (
@@ -5845,7 +6325,10 @@ function AdminChats({ passcode }: { passcode: string }) {
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setSelectedId(c.id)}
+                onClick={() => {
+                  setConfirmDeleteChat(false);
+                  setSelectedId(c.id);
+                }}
                 className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-left"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -5875,7 +6358,10 @@ function AdminChats({ passcode }: { passcode: string }) {
           <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-4 py-3">
             <button
               type="button"
-              onClick={() => setSelectedId(null)}
+              onClick={() => {
+                setConfirmDeleteChat(false);
+                setSelectedId(null);
+              }}
               className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text)]"
             >
               <IconArrowLeft className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("chatBackBtn")}
@@ -5900,6 +6386,38 @@ function AdminChats({ passcode }: { passcode: string }) {
               >
                 {selected.mode === "admin" ? t("handBackBtn") : t("takeoverBtn")}
               </button>
+            ) : null}
+            {selected ? (
+              confirmDeleteChat ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={deleteChatMutation.isPending}
+                    onClick={() => deleteChatMutation.mutate()}
+                    className="rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {t("confirmDeleteBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteChat(false)}
+                    className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
+                  >
+                    {t("keepBtn")}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatDeletedNote("");
+                    setConfirmDeleteChat(true);
+                  }}
+                  className="rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--danger)]"
+                >
+                  <IconTrash className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("chatDeleteBtn")}
+                </button>
+              )
             ) : null}
           </div>
 

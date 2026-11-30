@@ -2,14 +2,16 @@
 // Body: { action, passcode, ...args }. The passcode is checked against the
 // ADMIN_PASSCODE environment variable (see lib/db.ts) — never hard-coded.
 //
-// Actions: verify, stats, listPosts, setPostStatus, setPostFlags,
-// updatePost, deletePost, listApplications, setApplicationStatus,
-// setCommission, deleteApplication, listReports, setReportStatus,
-// updateSettings, chatList, chatGet, chatReply, chatSetMode,
-// chatTrainingList, chatTrainingSave, chatTrainingReset,
-// listTutors, tutorDocuments, setTutorVerified (tutor accounts and
-// their PRIVATE verification documents — NID/certificates are only
-// ever returned here, behind the passcode, and to the owning tutor).
+// Actions: verify, stats, listPosts, setPostStatus, approveAllPending,
+// setPostFlags, updatePost, deletePost, listApplications,
+// setApplicationStatus, setCommission, deleteApplication, listReports,
+// setReportStatus, deleteReport, updateSettings, chatList, chatGet,
+// chatReply, chatSetMode, chatDelete, chatTrainingList,
+// chatTrainingSave, chatTrainingReset,
+// listTutors, tutorDocuments, setTutorVerified, deleteTutor (tutor
+// accounts and their PRIVATE verification documents — NID/certificates
+// are only ever returned here, behind the passcode, and to the owning
+// tutor).
 import { checkPasscode, ensureSchema, expectedPasscode, getDb, getSetting, setSetting } from "../lib/db.js";
 import {
   CHAT_TRAINING_SETTING_KEY,
@@ -81,11 +83,20 @@ export async function POST(req: Request): Promise<Response> {
     switch (action) {
       case "stats": {
         const posts = await db.execute("SELECT status, kind FROM posts");
-        const apps = await db.execute("SELECT status FROM applications");
+        const apps = await db.execute(
+          "SELECT status, commission_amount, commission_status FROM applications",
+        );
         const reps = await db.execute("SELECT status FROM reports");
         const favs = await db.execute("SELECT COUNT(*) AS c FROM favorites");
         const by = (rows: Record<string, unknown>[], v: string) =>
           rows.filter((r) => r.status === v).length;
+        // Commission money only exists on accepted applications; an
+        // amount the admin has not filled in yet counts as 0 due.
+        const accepted = apps.rows.filter((r) => r.status === "accepted");
+        const commissionSum = (rows: Record<string, unknown>[], v: string) =>
+          rows
+            .filter((r) => r.commission_status === v)
+            .reduce((sum, r) => sum + Number(r.commission_amount ?? 0), 0);
         return json({
           pending: by(posts.rows, "pending"),
           approved: by(posts.rows, "approved"),
@@ -95,6 +106,9 @@ export async function POST(req: Request): Promise<Response> {
           tutorPosts: posts.rows.filter((r) => r.kind === "tutor").length,
           applications: apps.rows.length,
           newApplications: by(apps.rows, "new"),
+          acceptedApplications: accepted.length,
+          commissionDue: commissionSum(accepted, "pending"),
+          commissionCollected: commissionSum(accepted, "paid"),
           openReports: by(reps.rows, "open"),
           favorites: Number(favs.rows[0]?.c ?? 0),
         });
@@ -149,6 +163,25 @@ export async function POST(req: Request): Promise<Response> {
         return json({ ok: true });
       }
 
+      case "deleteTutor": {
+        // Permanently removes the account, its login sessions and its
+        // uploaded documents (bytes live in data_base64 on Vercel, so
+        // deleting the rows removes the files too). The tutor's
+        // published posts are NOT deleted.
+        const tutorId = num(b.tutorId) ?? Number(b.tutorId);
+        if (!tutorId) return badRequest("টিউটর পাওয়া যাচ্ছে না");
+        await db.execute({
+          sql: "DELETE FROM tutor_documents WHERE tutor_id = ?",
+          args: [tutorId],
+        });
+        await db.execute({
+          sql: "DELETE FROM tutor_sessions WHERE tutor_id = ?",
+          args: [tutorId],
+        });
+        await db.execute({ sql: "DELETE FROM tutors WHERE id = ?", args: [tutorId] });
+        return json({ ok: true });
+      }
+
       case "listPosts": {
         const rs = await db.execute("SELECT * FROM posts ORDER BY created_at DESC LIMIT 300");
         const counts = await applicationCounts();
@@ -170,6 +203,20 @@ export async function POST(req: Request): Promise<Response> {
           args: [status, Date.now(), num(b.id) ?? Number(b.id)],
         });
         return json({ ok: true });
+      }
+
+      case "approveAllPending": {
+        const pending = await db.execute(
+          "SELECT COUNT(*) AS c FROM posts WHERE status = 'pending'",
+        );
+        const approvedCount = Number(pending.rows[0]?.c ?? 0);
+        if (approvedCount > 0) {
+          await db.execute({
+            sql: "UPDATE posts SET status = 'approved', updated_at = ? WHERE status = 'pending'",
+            args: [Date.now()],
+          });
+        }
+        return json({ ok: true, approvedCount });
       }
 
       case "setPostFlags": {
@@ -255,7 +302,7 @@ export async function POST(req: Request): Promise<Response> {
         const rs = await db.execute(
           "SELECT * FROM applications ORDER BY created_at DESC LIMIT 300",
         );
-        const posts = await db.execute("SELECT id, title, kind FROM posts");
+        const posts = await db.execute("SELECT id, title, kind, author_name, phone FROM posts");
         const byId = new Map(posts.rows.map((p) => [Number(p.id), p]));
         return json({
           applications: rs.rows.map((r) => {
@@ -265,6 +312,12 @@ export async function POST(req: Request): Promise<Response> {
               postId: Number(r.post_id),
               postTitle: post ? String(post.title) : "(মুছে ফেলা পোস্ট)",
               postKind: post ? String(post.kind) : null,
+              // The post author's name + full phone (admin only, behind
+              // the passcode): the admin mediates between the two sides,
+              // so the card must let him reach the author as well as
+              // the applicant.
+              postAuthorName: post ? String(post.author_name ?? "") : "",
+              postAuthorPhone: post ? String(post.phone ?? "") : "",
               applicantName: String(r.applicant_name),
               applicantPhone: String(r.applicant_phone),
               applicantRole: String(r.applicant_role),
@@ -383,6 +436,14 @@ export async function POST(req: Request): Promise<Response> {
         return json({ ok: true });
       }
 
+      case "deleteReport": {
+        await db.execute({
+          sql: "DELETE FROM reports WHERE id = ?",
+          args: [num(b.id) ?? Number(b.id)],
+        });
+        return json({ ok: true });
+      }
+
       case "updateSettings": {
         if (typeof b.notice === "string") await setSetting("notice", b.notice.trim().slice(0, 300));
         if (typeof b.autoApprove === "boolean") {
@@ -496,6 +557,19 @@ export async function POST(req: Request): Promise<Response> {
               ? "UPDATE chat_conversations SET mode = 'ai', needs_admin = 0, updated_at = ? WHERE id = ?"
               : "UPDATE chat_conversations SET mode = 'admin', updated_at = ? WHERE id = ?",
           args: [Date.now(), id],
+        });
+        return json({ ok: true });
+      }
+
+      case "chatDelete": {
+        const id = num(b.conversationId) ?? Number(b.conversationId);
+        await db.execute({
+          sql: "DELETE FROM chat_messages WHERE conversation_id = ?",
+          args: [id],
+        });
+        await db.execute({
+          sql: "DELETE FROM chat_conversations WHERE id = ?",
+          args: [id],
         });
         return json({ ok: true });
       }

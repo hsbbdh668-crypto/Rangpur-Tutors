@@ -477,6 +477,9 @@ const S = {
   statGuardian: { bn: "গার্ডিয়ান পোস্ট", en: "Guardian posts" },
   statTutor: { bn: "টিউটর অফার", en: "Tutor offers" },
   statNewApps: { bn: "নতুন আবেদন", en: "New applications" },
+  statAcceptedApps: { bn: "গৃহীত আবেদন", en: "Accepted applications" },
+  statCommissionDue: { bn: "কমিশন বাকি (৳)", en: "Commission due (৳)" },
+  statCommissionCollected: { bn: "কমিশন আদায় (৳)", en: "Commission collected (৳)" },
   statOpenReports: { bn: "খোলা রিপোর্ট", en: "Open reports" },
   statRejectedClosed: { bn: "বাতিল / বন্ধ পোস্ট", en: "Rejected / closed posts" },
   statsLoading: { bn: "পরিসংখ্যান লোড হচ্ছে…", en: "Loading statistics…" },
@@ -595,6 +598,9 @@ const S = {
   applicationsCount: { bn: "আবেদন: {n}", en: "Applications: {n}" },
   approveBtn: { bn: "অনুমোদন", en: "Approve" },
   rejectBtn: { bn: "বাতিল", en: "Reject" },
+  approveAllPendingBtn: { bn: "সব অপেক্ষমাণ অনুমোদন করুন ({n})", en: "Approve all pending ({n})" },
+  approveAllConfirmBtn: { bn: "নিশ্চিত — সবগুলো অনুমোদন করুন", en: "Confirm — approve them all" },
+  approveAllDone: { bn: "{n}টি পোস্ট অনুমোদন করা হয়েছে", en: "{n} posts approved" },
   closeBtn: { bn: "বন্ধ করুন", en: "Close" },
   rePendingBtn: { bn: "পুনরায় অপেক্ষমাণ করুন", en: "Move back to pending" },
   featuredRemoveBtn: { bn: "ফিচার্ড সরান", en: "Remove featured" },
@@ -623,6 +629,38 @@ const S = {
   markAcceptedBtn: { bn: "গৃহীত করুন", en: "Accept" },
   markRejectedBtn: { bn: "প্রত্যাখ্যান", en: "Reject" },
   markNewBtn: { bn: "নতুন করুন", en: "Mark as new" },
+  /* Application decision row (approve / decline are the two decisions;
+     accepting starts the commission record on that application). */
+  appApproveBtn: { bn: "অনুমোদন করুন", en: "Approve" },
+  appDeclineBtn: { bn: "বাতিল করুন", en: "Decline" },
+  /* The admin mediates between the two sides: he talks to the guardian
+     and the tutor in chat, and only when both agree does he approve —
+     approval is what reveals each side's full number to the other. */
+  postAuthorColon: { bn: "পোস্টদাতা:", en: "Posted by:" },
+  appMediateHint: {
+    bn: "দুই পক্ষের সঙ্গে চ্যাটে কথা বলে মিল হলে “অনুমোদন করুন” চাপুন — অনুমোদনের পরই টিউটর গার্ডিয়ানের পুরো নম্বর দেখতে পাবেন, গার্ডিয়ানও টিউটরের নম্বর দেখতে পাবেন।",
+    en: "Talk to both sides in chat first. When they agree, tap Approve — only after approval can the tutor see the guardian's full number, and the guardian the tutor's.",
+  },
+  appAcceptedRevealNote: {
+    bn: "গৃহীত হয়েছে — এখন দুই পক্ষই একে অপরের পুরো নম্বর দেখতে পাচ্ছেন।",
+    en: "Accepted — both sides can now see each other's full number.",
+  },
+  appGoToChatBtn: { bn: "চ্যাটে কথা বলুন", en: "Talk in chat" },
+  appFilterAria: { bn: "স্ট্যাটাস অনুযায়ী আবেদন ছাঁকুন", en: "Filter applications by status" },
+  appFilterAll: { bn: "সব", en: "All" },
+  noAppsFilterTitle: { bn: "এই স্ট্যাটাসে কোনো আবেদন নেই", en: "No applications with this status" },
+  noAppsFilterBody: {
+    bn: "অন্য স্ট্যাটাস বেছে দেখুন — সব আবেদন উপরের ফিল্টারেই আছে।",
+    en: "Try another status — every application is under the filter above.",
+  },
+  /* Commission overview inside the applications section. */
+  commissionSummaryAccepted: { bn: "গৃহীত আবেদন: {n}", en: "Accepted: {n}" },
+  commissionSummaryDue: { bn: "কমিশন বাকি: ৳{n}", en: "Commission due: ৳{n}" },
+  commissionSummaryCollected: { bn: "আদায় হয়েছে: ৳{n}", en: "Collected: ৳{n}" },
+  commissionChipDue: { bn: "কমিশন বাকি", en: "Commission due" },
+  commissionChipPaid: { bn: "কমিশন পরিশোধিত", en: "Commission paid" },
+  commissionChipWaived: { bn: "কমিশন মওকুফ", en: "Commission waived" },
+  commissionChipUnset: { bn: "কমিশনের পরিমাণ বসানো হয়নি", en: "Commission amount not set" },
   deleteWordBtn: { bn: "মুছুন", en: "Delete" },
   /* Commission (admin only, tracking only — no rate is set; the amount
      starts empty and the admin fills it in when an application is
@@ -647,6 +685,21 @@ const S = {
   resolveBtn: { bn: "সমাধান হয়েছে", en: "Mark resolved" },
   dismissBtn: { bn: "উপেক্ষা করুন", en: "Dismiss" },
   reopenBtn: { bn: "আবার খুলুন", en: "Reopen" },
+  deleteReportBtn: { bn: "রিপোর্ট মুছুন", en: "Delete report" },
+  reportDeletePostBtn: { bn: "পোস্টটি মুছুন", en: "Delete this post" },
+  /* Admin search boxes (posts / applications / tutor accounts). */
+  adminSearchPostsPh: { bn: "শিরোনাম, নাম বা ফোন দিয়ে খুঁজুন", en: "Search by title, name or phone" },
+  adminSearchAppsPh: { bn: "নাম, ফোন বা পোস্ট দিয়ে খুঁজুন", en: "Search by name, phone or post" },
+  adminSearchTutorsPh: { bn: "নাম, ফোন বা বিশ্ববিদ্যালয় দিয়ে খুঁজুন", en: "Search by name, phone or university" },
+  adminSearchAria: { bn: "খুঁজুন", en: "Search" },
+  adminNoMatchTitle: { bn: "কিছু মেলেনি", en: "Nothing matches" },
+  adminNoMatchBody: {
+    bn: "অন্য শব্দ দিয়ে খুঁজে দেখুন, অথবা খোঁজার ঘর খালি করে দিন।",
+    en: "Try different words, or clear the search box.",
+  },
+  adminNoTutorsMatch: { bn: "খোঁজের সঙ্গে মিলে এমন কোনো টিউটর অ্যাকাউন্ট নেই।", en: "No tutor account matches your search." },
+  chatDeleteBtn: { bn: "কথোপকথন মুছুন", en: "Delete conversation" },
+  chatDeletedNote: { bn: "কথোপকথনটি মোছা হয়েছে", en: "Conversation deleted" },
 
   /* admin edit post */
   editPostTitle: { bn: "পোস্ট সম্পাদনা", en: "Edit post" },
@@ -818,6 +871,13 @@ const S = {
   adminDocsHideBtn: { bn: "ডকুমেন্ট লুকান", en: "Hide documents" },
   adminVerifyAccountBtn: { bn: "অ্যাকাউন্ট যাচাই করুন", en: "Verify account" },
   adminUnverifyAccountBtn: { bn: "যাচাই তুলে নিন", en: "Remove verification" },
+  adminDeleteTutorBtn: { bn: "অ্যাকাউন্ট মুছুন", en: "Delete account" },
+  adminDeleteTutorConfirm: { bn: "নিশ্চিত মুছুন — অ্যাকাউন্ট ফিরবে না", en: "Confirm delete — this cannot be undone" },
+  adminDeleteTutorNote: {
+    bn: "অ্যাকাউন্ট মুছলে টিউটরের লগইন ও আপলোড করা সব ডকুমেন্টও মুছে যাবে; তার প্রকাশিত পোস্টগুলো থাকবে — চাইলে পোস্ট বিভাগ থেকে সরাতে পারবেন।",
+    en: "Deleting the account also removes the tutor's login and all uploaded documents; their published posts stay — remove them from the Posts section if needed.",
+  },
+  adminTutorDeleted: { bn: "টিউটর অ্যাকাউন্ট মোছা হয়েছে", en: "Tutor account deleted" },
   adminDocsPrivateNote: {
     bn: "NID ও সার্টিফিকেট গোপন ডকুমেন্ট — শুধু অ্যাডমিন ও সংশ্লিষ্ট টিউটর দেখতে পারেন।",
     en: "NID and certificates are private documents — visible only to the admin and the owning tutor.",

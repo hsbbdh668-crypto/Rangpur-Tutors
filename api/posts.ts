@@ -22,7 +22,11 @@ import {
 // through /api/admin (toPost, unmasked) and still see full numbers.
 /** Masks a phone number: 01700123456 -> 017XX-XXX123. */
 function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
+  // Normalize first (leading 880 -> 0) so the same number masks
+  // identically however it was typed — masked forms are compared
+  // against each other (e.g. the tutor dashboard's "My offers").
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("880")) digits = `0${digits.slice(3)}`;
   if (digits.length < 7) return "***";
   return `${digits.slice(0, 3)}XX-XXX${digits.slice(-3)}`;
 }
