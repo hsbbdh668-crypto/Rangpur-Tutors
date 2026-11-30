@@ -80,6 +80,7 @@ import {
   IconPhone,
   IconPin,
   IconPlusCircle,
+  IconRefresh,
   IconRocket,
   IconSearch,
   IconSend,
@@ -3729,13 +3730,22 @@ function AdminPoster({ passcode }: { passcode: string }) {
           </h3>
           {groups.length > 0 ? (
             confirmReset ? (
-              <button
-                type="button"
-                onClick={() => resetMutation.mutate()}
-                className="rounded-full bg-[var(--danger)] px-3 py-1.5 text-xs font-bold text-white"
-              >
-                {t("posterResetConfirmBtn")}
-              </button>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => resetMutation.mutate()}
+                  className="rounded-full bg-[var(--danger)] px-3 py-1.5 text-xs font-bold text-white"
+                >
+                  {t("posterResetConfirmBtn")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--dim)]"
+                >
+                  {t("keepBtn")}
+                </button>
+              </span>
             ) : (
               <button
                 type="button"
@@ -3766,13 +3776,22 @@ function AdminPoster({ passcode }: { passcode: string }) {
                   {g.done ? t("posterGroupDoneChip") : t("posterGroupPendingChip")}
                 </span>
                 {confirmDeleteGroupId === g.id ? (
-                  <button
-                    type="button"
-                    onClick={() => deleteGroupMutation.mutate(g.id)}
-                    className="rounded-full bg-[var(--danger)] px-3 py-1 text-xs font-bold text-white"
-                  >
-                    {t("confirmDeleteBtn")}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => deleteGroupMutation.mutate(g.id)}
+                      className="rounded-full bg-[var(--danger)] px-3 py-1 text-xs font-bold text-white"
+                    >
+                      {t("confirmDeleteBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteGroupId(null)}
+                      className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--dim)]"
+                    >
+                      {t("keepBtn")}
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -3868,13 +3887,22 @@ function AdminPoster({ passcode }: { passcode: string }) {
                   </button>
                 ) : null}
                 {confirmDeleteAccountId === p.id ? (
-                  <button
-                    type="button"
-                    onClick={() => deleteAccountMutation.mutate(p.id)}
-                    className="rounded-full bg-[var(--danger)] px-3 py-1 text-xs font-bold text-white"
-                  >
-                    {t("confirmDeleteBtn")}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => deleteAccountMutation.mutate(p.id)}
+                      className="rounded-full bg-[var(--danger)] px-3 py-1 text-xs font-bold text-white"
+                    >
+                      {t("confirmDeleteBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteAccountId(null)}
+                      className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--dim)]"
+                    >
+                      {t("keepBtn")}
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -4146,6 +4174,7 @@ function AdminTutors({ passcode }: { passcode: string }) {
   const queryClient = useQueryClient();
   const [openId, setOpenId] = useState<number | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
+  const [verifyError, setVerifyError] = useState("");
 
   const tutorsQuery = useQuery({
     queryKey: ["adminTutors", passcode],
@@ -4160,8 +4189,10 @@ function AdminTutors({ passcode }: { passcode: string }) {
     mutationFn: async (v: { tutorId: number; verified: boolean }) =>
       await api.adminSetTutorVerified({ passcode, ...v }),
     onSuccess: () => {
+      setVerifyError("");
       void queryClient.invalidateQueries({ queryKey: ["adminTutors"] });
     },
+    onError: () => setVerifyError(t("failedShort")),
   });
 
   if (tutorsQuery.isPending) {
@@ -4206,6 +4237,7 @@ function AdminTutors({ passcode }: { passcode: string }) {
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-sm text-[var(--dim)]">{t("adminDocsPrivateNote")}</p>
+      {verifyError ? <p className="text-sm font-medium text-[var(--danger)]">{verifyError}</p> : null}
       {tutors.map((tu: AdminTutor) => (
         <article
           key={tu.id}
@@ -4297,6 +4329,7 @@ function AdminPanel() {
   const [statusFilter, setStatusFilter] = useState<"" | Post["status"]>("pending");
   const [kindFilter, setKindFilter] = useState<"" | "guardian" | "tutor">("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmDeleteAppId, setConfirmDeleteAppId] = useState<number | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
   const [actionError, setActionError] = useState("");
 
@@ -4350,6 +4383,18 @@ function AdminPanel() {
   const chatsNeedingAdmin = (chatsBadgeQuery.data?.conversations ?? []).filter(
     (c) => c.needsAdmin,
   ).length;
+  /* Tutor accounts feed the section menu's badge (accounts still
+     waiting for verification) and the section heading's total count,
+     so the panel reads them once here instead of only inside the
+     section. AdminTutors keeps its own copy of the same query. */
+  const tutorsBadgeQuery = useQuery({
+    queryKey: ["adminTutors", passcode],
+    queryFn: () => api.adminListTutors({ passcode }),
+    enabled: authed,
+  });
+  const tutorsUnverified = (tutorsBadgeQuery.data?.tutors ?? []).filter(
+    (tu) => !tu.verified,
+  ).length;
 
   const invalidateAdmin = () => {
     void queryClient.invalidateQueries({ queryKey: ["adminStats"] });
@@ -4362,6 +4407,27 @@ function AdminPanel() {
     void queryClient.invalidateQueries({ queryKey: ["stats"] });
     void queryClient.invalidateQueries({ queryKey: ["config"] });
   };
+
+  /* The header's Refresh button re-reads EVERY admin section at once
+     (stats, lists, chats, tutor accounts, poster data, chatbot
+     training) — not just the one on screen — so the counts, badges
+     and attention strip can never sit stale after work done
+     elsewhere. */
+  const refreshAdmin = () => {
+    invalidateAdmin();
+    void queryClient.invalidateQueries({ queryKey: ["adminTutors"] });
+    void queryClient.invalidateQueries({ queryKey: ["adminTutorDocuments"] });
+    void queryClient.invalidateQueries({ queryKey: ["adminPosterList"] });
+    void queryClient.invalidateQueries({ queryKey: ["adminPosterAccounts"] });
+    void queryClient.invalidateQueries({ queryKey: ["adminChatTraining"] });
+  };
+  const refreshing =
+    statsQuery.isFetching ||
+    postsQuery.isFetching ||
+    appsQuery.isFetching ||
+    reportsQuery.isFetching ||
+    chatsBadgeQuery.isFetching ||
+    tutorsBadgeQuery.isFetching;
 
   const statusMutation = useMutation({
     mutationFn: async (v: { id: number; status: Post["status"] }) =>
@@ -4391,7 +4457,11 @@ function AdminPanel() {
   });
   const appDeleteMutation = useMutation({
     mutationFn: async (id: number) => await api.adminDeleteApplication({ passcode, id }),
-    onSuccess: invalidateAdmin,
+    onSuccess: () => {
+      setConfirmDeleteAppId(null);
+      invalidateAdmin();
+    },
+    onError: () => setActionError(t("couldNotDelete")),
   });
   const reportStatusMutation = useMutation({
     mutationFn: async (v: { id: number; status: AdminReport["status"] }) =>
@@ -4485,7 +4555,7 @@ function AdminPanel() {
   const sectionTabs = [
     { v: "posts" as const, icon: <IconBoard className="h-4 w-4" />, label: t("tabPosts"), badge: stats?.pending ?? 0 },
     { v: "applications" as const, icon: <IconMail className="h-4 w-4" />, label: t("tabApplications"), badge: stats?.newApplications ?? 0 },
-    { v: "tutors" as const, icon: <IconUser className="h-4 w-4" />, label: t("adminTutorsTab"), badge: 0 },
+    { v: "tutors" as const, icon: <IconUser className="h-4 w-4" />, label: t("adminTutorsTab"), badge: tutorsUnverified },
     { v: "reports" as const, icon: <IconAlert className="h-4 w-4" />, label: t("tabReports"), badge: stats?.openReports ?? 0 },
     { v: "chats" as const, icon: <IconChat className="h-4 w-4" />, label: t("tabChats"), badge: chatsNeedingAdmin },
     { v: "training" as const, icon: <IconBot className="h-4 w-4" />, label: t("tabTraining"), badge: 0 },
@@ -4527,13 +4597,25 @@ function AdminPanel() {
     <div className="anim-rise">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold text-[var(--text)]"><IconWrench className="mr-2 inline h-5 w-5 align-[-3px]" /> {t("adminPanelTitle")}</h2>
-        <button
-          type="button"
-          onClick={logout}
-          className="rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)]"
-        >
-          {t("logoutBtn")}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={refreshAdmin}
+            disabled={refreshing}
+            aria-label={t("adminRefreshBtn")}
+            className="rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)] disabled:opacity-60"
+          >
+            <IconRefresh className={`mr-1 inline h-4 w-4 align-[-2px] ${refreshing ? "animate-spin" : ""}`} />{" "}
+            {refreshing ? t("adminRefreshing") : t("adminRefreshBtn")}
+          </button>
+          <button
+            type="button"
+            onClick={logout}
+            className="rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)]"
+          >
+            {t("logoutBtn")}
+          </button>
+        </div>
       </div>
 
       {stats ? (
@@ -4615,7 +4697,10 @@ function AdminPanel() {
             type="button"
             role="tab"
             aria-selected={section === tab.v}
-            onClick={() => setSection(tab.v)}
+            onClick={() => {
+              setSection(tab.v);
+              setActionError("");
+            }}
             className={`inline-flex min-w-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold sm:justify-center ${
               section === tab.v ? "bg-[var(--accent)] text-white" : "text-[var(--dim)]"
             }`}
@@ -4883,13 +4968,32 @@ function AdminPanel() {
                       </button>
                     ) : null,
                   )}
-                  <button
-                    type="button"
-                    onClick={() => appDeleteMutation.mutate(a.id)}
-                    className="rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--danger)]"
-                  >
-                    {t("deleteWordBtn")}
-                  </button>
+                  {confirmDeleteAppId === a.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => appDeleteMutation.mutate(a.id)}
+                        className="rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-sm font-semibold text-white"
+                      >
+                        {t("confirmDeleteBtn")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteAppId(null)}
+                        className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm font-semibold text-[var(--dim)]"
+                      >
+                        {t("keepBtn")}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteAppId(a.id)}
+                      className="rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--danger)]"
+                    >
+                      <IconTrash className="mr-1 inline h-4 w-4 align-[-2px]" /> {t("deleteWordBtn")}
+                    </button>
+                  )}
                 </div>
               </article>
             ))
@@ -4971,13 +5075,38 @@ function AdminPanel() {
 
       {section === "tutors" ? (
         <div>
-          <h3 className="mb-3 text-lg font-bold text-[var(--text)]">{t("adminTutorsTab")}</h3>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold text-[var(--text)]">{t("adminTutorsTab")}</h3>
+            {tutorsBadgeQuery.data ? (
+              <span className="text-sm text-[var(--dim)]">{t("adminTutorsCount", { n: num(tutorsBadgeQuery.data.tutors.length) })}</span>
+            ) : null}
+          </div>
           <AdminTutors passcode={passcode} />
         </div>
       ) : null}
-      {section === "chats" ? <AdminChats passcode={passcode} /> : null}
-      {section === "training" ? <AdminTraining passcode={passcode} /> : null}
-      {section === "poster" ? <AdminPoster passcode={passcode} /> : null}
+      {section === "chats" ? (
+        <div>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold text-[var(--text)]">{t("tabChats")}</h3>
+            {chatsBadgeQuery.data ? (
+              <span className="text-sm text-[var(--dim)]">{t("adminChatsCount", { n: num(chatsBadgeQuery.data.conversations.length) })}</span>
+            ) : null}
+          </div>
+          <AdminChats passcode={passcode} />
+        </div>
+      ) : null}
+      {section === "training" ? (
+        <div>
+          <h3 className="mb-3 text-lg font-bold text-[var(--text)]">{t("tabTraining")}</h3>
+          <AdminTraining passcode={passcode} />
+        </div>
+      ) : null}
+      {section === "poster" ? (
+        <div>
+          <h3 className="mb-3 text-lg font-bold text-[var(--text)]">{t("tabPoster")}</h3>
+          <AdminPoster passcode={passcode} />
+        </div>
+      ) : null}
 
       {section === "settings" ? (
         <div>
@@ -5735,7 +5864,7 @@ function AdminChats({ passcode }: { passcode: string }) {
                   <Chip tone={c.mode === "admin" ? "green" : "soft"}>
                     {c.mode === "admin" ? (<><IconUser className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> {t("chatModeAdmin")}</>) : (<><IconBot className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> {t("chatModeAi")}</>)}
                   </Chip>
-                  {c.needsAdmin ? <Chip tone="blue"><IconPin className="h-3.5 w-3.5" /> {t("chatNeedsAdmin")}</Chip> : null}
+                  {c.needsAdmin ? <Chip tone="blue"><IconBell className="h-3.5 w-3.5" /> {t("chatNeedsAdmin")}</Chip> : null}
                 </div>
               </button>
             ))}
@@ -5758,7 +5887,7 @@ function AdminChats({ passcode }: { passcode: string }) {
               </p>
               <p className="text-xs text-[var(--dim)]">
                 {selected?.mode === "admin" ? (<><IconUser className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> {t("chatModeAdmin")}</>) : (<><IconBot className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> {t("chatModeAi")}</>)}
-                {selected?.needsAdmin ? (<> · <IconPin className="mr-0.5 inline h-3 w-3 align-[-1px]" /> {t("chatNeedsAdmin")}</>) : null}
+                {selected?.needsAdmin ? (<> · <IconBell className="mr-0.5 inline h-3 w-3 align-[-1px]" /> {t("chatNeedsAdmin")}</>) : null}
               </p>
             </div>
             {selected ? (

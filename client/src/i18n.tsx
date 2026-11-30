@@ -494,6 +494,10 @@ const S = {
   adminPostsCount: { bn: "{n}টি পোস্ট", en: "{n} posts" },
   adminAppsCount: { bn: "{n}টি আবেদন", en: "{n} applications" },
   adminReportsCount: { bn: "{n}টি রিপোর্ট", en: "{n} reports" },
+  adminChatsCount: { bn: "{n}টি কথোপকথন", en: "{n} conversations" },
+  adminTutorsCount: { bn: "{n}টি অ্যাকাউন্ট", en: "{n} accounts" },
+  adminRefreshBtn: { bn: "রিফ্রেশ", en: "Refresh" },
+  adminRefreshing: { bn: "রিফ্রেশ হচ্ছে…", en: "Refreshing…" },
   adminSessionExpired: {
     bn: "সেশনটি আর কাজ করছে না — আবার লগইন করে চেষ্টা করুন।",
     en: "This session is no longer working — please log in again.",
