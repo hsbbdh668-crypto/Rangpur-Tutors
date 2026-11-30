@@ -54,7 +54,7 @@ import {
   type PosterGroup,
   type PosterProfile,
 } from "./api.rest";
-import barakaLogo from "./assets/baraka-logo.webp";
+import barakaLogo from "./assets/baraka-logo.data";
 import {
   IconAlert,
   IconArrowLeft,
