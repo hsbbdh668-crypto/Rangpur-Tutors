@@ -54,7 +54,7 @@ import {
   type PosterGroup,
   type PosterProfile,
 } from "./api.rest";
-import barakaLogo from "./assets/baraka-logo.data";
+import barakaLogo from "./assets/baraka-logo.webp";
 import {
   IconAlert,
   IconArrowLeft,
@@ -2330,6 +2330,63 @@ function DocFileView({ doc, title }: { doc: TutorDocument; title: string }) {
   );
 }
 
+/* Upload size budget for tutor documents. The server accepts a base64
+   payload of at most 5,600,000 characters, which is the base64 form of
+   a 4,200,000-byte file — so the prepared file must stay at or under
+   this many bytes. */
+const DOC_MAX_FILE_BYTES = 4_200_000;
+
+/* Prepares a picked document file for upload. Phone-camera photos are
+   routinely 5–15 MB even when they look like ordinary small photos, and
+   the old flow rejected every one of them outright with the "over
+   4 MB" message. Images are therefore shrunk in the browser first —
+   longest side capped at 1600px, re-encoded as JPEG — which brings a
+   normal photo down to a few hundred KB while keeping it clearly
+   readable. PDFs and already-small files go up untouched. When the
+   browser cannot decode the image (e.g. an exotic format) the original
+   file is returned and the caller's size check decides. */
+async function prepareDocFile(
+  file: File,
+): Promise<{ blob: Blob; fileName: string }> {
+  if (file.type === "application/pdf" || file.size <= DOC_MAX_FILE_BYTES) {
+    return { blob: file, fileName: file.name };
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("image decode failed"));
+      el.src = url;
+    });
+    const maxDim = 1600;
+    const scale = Math.min(
+      1,
+      maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1),
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+    canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    const cx = canvas.getContext("2d");
+    if (!cx) return { blob: file, fileName: file.name };
+    cx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.85),
+    );
+    if (blob && blob.size < file.size) {
+      return {
+        blob,
+        fileName: `${file.name.replace(/\.[^.]+$/, "") || "photo"}.jpg`,
+      };
+    }
+  } catch {
+    /* undecodable image — fall through to the original file */
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return { blob: file, fileName: file.name };
+}
+
 /* Dashboard "Photo & documents" section: the tutor uploads their profile
    photo (public), NID photo and certificates (both private — the server
    only ever returns them to this tutor's session and to the admin). */
@@ -2357,12 +2414,20 @@ function TutorDocuments({ token }: { token: string }) {
 
   const uploadMutation = useMutation({
     mutationFn: async (v: { kind: "photo" | "nid" | "certificate"; label: string; file: File }) => {
-      const { dataBase64, mimeType } = await fileToBase64(v.file);
+      /* Shrink big photos first (see prepareDocFile) — only a file that
+         is STILL over the limit after shrinking is refused, with the
+         too-big message. PDFs are never shrunk, so an oversized PDF is
+         refused here too. */
+      const prepared = await prepareDocFile(v.file);
+      if (prepared.blob.size > DOC_MAX_FILE_BYTES) {
+        throw new Error(t("docFileTooBig"));
+      }
+      const { dataBase64, mimeType } = await fileToBase64(prepared.blob);
       return await api.tutorUploadDocument({
         token,
         kind: v.kind,
         label: v.label,
-        fileName: v.file.name,
+        fileName: prepared.fileName,
         file: { dataBase64, mimeType },
       });
     },
@@ -2393,10 +2458,9 @@ function TutorDocuments({ token }: { token: string }) {
       if (!file) return;
       setError("");
       setDoneMsg("");
-      if (file.size > 4_200_000) {
-        setError(t("docFileTooBig"));
-        return;
-      }
+      /* No raw-size refusal here: big photos are shrunk in the upload
+         mutation (prepareDocFile) and only refused if they are still
+         over the limit afterwards. */
       const imageOk = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
       const typeOk = kind === "certificate" ? imageOk || file.type === "application/pdf" : imageOk;
       if (!typeOk) {
@@ -2607,10 +2671,11 @@ function TutorDashboard({
     },
   });
 
+  /* Loaded on every tab (not just "offers") so the dashboard summary
+     and the menu badges can show the counts right away. */
   const offersQuery = useQuery({
     queryKey: ["tutorOffers", tutor.phone],
     queryFn: () => api.listPosts({ kind: "tutor", limit: 100 }),
-    enabled: tab === "offers",
   });
   /* "My offers" is linked by phone: the tutor's own tutor-kind posts are
      the approved posts whose phone matches the account phone. No tutor_id
@@ -2624,9 +2689,18 @@ function TutorDashboard({
   const appsQuery = useQuery({
     queryKey: ["tutorMyApplications", token],
     queryFn: () => api.tutorMyApplications({ token }),
-    enabled: tab === "apps",
   });
   const apps: TutorMyApplications | undefined = appsQuery.data;
+
+  /* Same query key as the documents section's own query, so this is a
+     cache share, not a second fetch — it only feeds the summary count
+     (profile photo + NID + certificates the tutor has uploaded). */
+  const docsQuery = useQuery({
+    queryKey: ["tutorMyDocuments", token],
+    queryFn: () => api.tutorMyDocuments({ token }),
+  });
+  const docsCount = docsQuery.data?.documents.length ?? 0;
+  const newReceivedCount = (apps?.received ?? []).filter((a) => a.status === "new").length;
 
   const openPostMutation = useMutation({
     mutationFn: async (id: number) => await api.getPost({ id }),
@@ -2654,37 +2728,94 @@ function TutorDashboard({
           ? t("appStatusAccepted")
           : t("appStatusRejected");
 
+  /* The dashboard menu holds ONLY what a tutor needs for their own
+     work, in the owner's order: Profile first (view + edit + uploads),
+     then their offers, then their applications. */
   const tabs = [
-    { v: "profile" as const, label: t("tabProfile") },
+    { v: "profile" as const, label: t("tabProfile"), icon: <IconUser className="h-4 w-4" />, badge: null as string | null },
     {
       v: "offers" as const,
-      label: t("tabMyOffers") + (tab === "offers" ? ` (${num(myOffers.length)})` : ""),
+      label: t("tabMyOffers"),
+      icon: <IconBoard className="h-4 w-4" />,
+      badge: num(myOffers.length),
     },
     {
       v: "apps" as const,
-      label:
-        t("tabMyApps") +
-        (apps ? ` (${num(apps.sent.length + apps.received.length)})` : ""),
+      label: t("tabMyApps"),
+      icon: <IconMail className="h-4 w-4" />,
+      badge: apps ? num(apps.sent.length + apps.received.length) : null,
     },
   ];
 
+  const statTile = (label: string, value: string, target: "profile" | "offers" | "apps") => (
+    <button
+      type="button"
+      onClick={() => setTab(target)}
+      aria-label={`${label}: ${value}`}
+      className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-left"
+    >
+      <span className="block text-xl font-bold leading-tight text-[var(--text)]">{value}</span>
+      <span className="mt-0.5 block text-xs font-medium text-[var(--dim)]">{label}</span>
+    </button>
+  );
+
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-bold text-[var(--text)]">
-          <IconUser className="mr-2 inline h-5 w-5 align-[-3px] text-[var(--accent-strong)]" />
-          {t("tutorDashboardTitle")}
-        </h2>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)]"
-        >
-          {t("logoutBtn")}
-        </button>
+      {/* Summary header: who is logged in, their verification state, the
+          headline counts of their own work, and the way out. */}
+      <div className="anim-rise rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+        <div className="flex items-center gap-3">
+          {tutor.photoUrl ? (
+            <img
+              src={tutor.photoUrl}
+              alt={tutor.name}
+              className="h-14 w-14 shrink-0 rounded-full border border-[var(--border)] object-cover"
+            />
+          ) : (
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+              <IconUser className="h-7 w-7" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-xl font-bold text-[var(--text)]">{tutor.name}</h2>
+            <p className="truncate text-sm text-[var(--dim)]">
+              {t("tutorDashboardTitle")} · {tutor.phone}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          {tutor.verified ? (
+            <Chip tone="green">
+              <IconShieldCheck className="h-3.5 w-3.5" /> {t("verifiedTutorBadge")}
+            </Chip>
+          ) : (
+            <Chip tone="blue">
+              <IconClock className="h-3.5 w-3.5" /> {t("verificationPending")}
+            </Chip>
+          )}
+          <button
+            type="button"
+            onClick={onLogout}
+            className="rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)]"
+          >
+            {t("logoutBtn")}
+          </button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {statTile(t("tabMyOffers"), num(myOffers.length), "offers")}
+          {statTile(t("dashStatReceived"), num(apps?.received.length ?? 0), "apps")}
+          {statTile(t("dashStatSent"), num(apps?.sent.length ?? 0), "apps")}
+          {statTile(t("dashStatDocs"), num(docsCount), "profile")}
+        </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t("navDashboard")}>
+      {/* Dashboard menu: a stacked list on phones (labels never get
+          squeezed), a three-way pill bar on wider screens. */}
+      <div
+        className="mb-4 mt-4 flex flex-col gap-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-1.5 sm:grid sm:grid-cols-3 sm:rounded-full sm:p-1"
+        role="tablist"
+        aria-label={t("navDashboard")}
+      >
         {tabs.map((tb) => (
           <button
             key={tb.v}
@@ -2692,17 +2823,31 @@ function TutorDashboard({
             role="tab"
             aria-selected={tab === tb.v}
             onClick={() => setTab(tb.v)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${
-              tab === tb.v ? "bg-[var(--accent)] text-white" : "bg-[var(--surface-2)] text-[var(--dim)]"
+            className={`inline-flex min-w-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-semibold sm:justify-center sm:py-2 ${
+              tab === tb.v ? "bg-[var(--accent)] text-white" : "text-[var(--dim)]"
             }`}
           >
-            {tb.label}
+            <span className="shrink-0">{tb.icon}</span>
+            <span className="min-w-0 flex-1 text-left sm:flex-none sm:text-center">{tb.label}</span>
+            {tb.badge ? (
+              <span
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
+                  tab === tb.v ? "bg-white/25 text-white" : "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                }`}
+              >
+                {tb.badge}
+              </span>
+            ) : null}
+            {tb.v === "apps" && newReceivedCount > 0 ? (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--danger)]" aria-hidden="true" />
+            ) : null}
           </button>
         ))}
       </div>
 
       {tab === "profile" ? (
         <div>
+          <h3 className="mb-3 text-lg font-bold text-[var(--text)]">{t("tabProfile")}</h3>
           <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
             <div className="flex flex-wrap items-start gap-4">
               {tutor.photoUrl ? (
